@@ -178,6 +178,7 @@ export function StudioView({ model }: { model: StudioModel }) {
 
   async function beginCreativeStrategy(brief: { brand: string; product: string; target_audience: string; pain_points: string; core_message: string; brand_identity: string; advertising_objective: string; target_platform: string; duration: number; aspect_ratio: string }) {
     setCreativeStrategy(null);
+    model.onStatus?.("generating", null, null);
     try {
       const output = await runCreativeStrategyBrief(videoModel as string, brief);
       setCreativeStrategy(output);
@@ -187,6 +188,8 @@ export function StudioView({ model }: { model: StudioModel }) {
       model.onStrategyCompleted?.(output.production_handoff);
     } catch (error) {
       setLocalError(error instanceof Error ? error.message : "Creative strategy failed.");
+    } finally {
+      model.onStatus?.("ready", null, null);
     }
   }
 

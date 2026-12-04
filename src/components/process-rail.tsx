@@ -41,6 +41,9 @@ export function buildProcessSteps(input: StepInput): ProcessStep[] {
   const failed = status === "failed" && !videoUrl;
   const angle = strategy?.angles.find((item) => item.id === strategy.selectedAngleId) ?? strategy?.angles[0];
 
+  // Check if strategy is currently being generated (streaming)
+  const isGeneratingStrategy = status === "generating" && strategy === null;
+
   const steps: ProcessStep[] = [
     {
       id: "brief",
@@ -51,10 +54,16 @@ export function buildProcessSteps(input: StepInput): ProcessStep[] {
     {
       id: "strategy",
       label: "Marketing angles",
-      detail: strategy
-        ? `${strategy.angles.length} angles written — “${angle?.name ?? "recommended direction"}” selected.`
-        : "Reading the brief for audience, hook and positioning.",
-      state: strategy ? "done" : "action",
+      detail: isGeneratingStrategy
+        ? "Marketing angles— in progress"
+        : strategy
+          ? `${strategy.angles.length} angles written — “${angle?.name ?? "recommended direction"}” selected.`
+          : "Reading the brief for audience, hook and positioning.",
+      state: isGeneratingStrategy
+        ? "active"
+        : strategy
+          ? "done"
+          : "action",
     },
     {
       id: "storyboard",
