@@ -1124,6 +1124,75 @@ export const generateStill = createServerFn({ method: "POST" })
     return { prompt: prompt.slice(0, 2200), aspectRatio };
   })
   .handler(async ({ data }) => {
+    // Prefer DashScope (QwenCloud) text-to-image if configured
+    const dsKey = await dashscopeKey().catch(() => "");
+    if (dsKey) {
+      try {
+        const size =
+          data.aspectRatio === "9:16" ? "720*1280" : data.aspectRatio === "16:9" ? "1280*720" : "1024*1024";
+        const model = "wanx2.1-t2i-turbo";
+        const submit = await fetch(`${dashscopeBase()}/services/aigc/text2image/image-synthesis`, {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${dsKey}`,
+            "Content-Type": "application/json",
+            "X-DashScope-Async": "enable",
+          },
+          body: JSON.stringify({
+            model,
+            input: { prompt: data.prompt },
+            parameters: { size, n: 1 },
+          }),
+          signal: AbortSignal.timeout(30000),
+        });
+        const submitText = await submit.text();
+        let submitJson: Record<string, unknown> = {};
+        try { submitJson = submitText ? JSON.parse(submitText) : {}; } catch { submitJson = { raw: submitText.slice(0, 300) }; }
+        if (!submit.ok) {
+          const msg = String((submitJson as any)?.message ?? `DashScope image returned ${submit.status}`).slice(0, 400);
+          // Fall through to xAI if quota/auth issues? Or return error. Let user decide - but try xAI as fallback
+        } else {
+          const out = (submitJson as any).output ?? {};
+          const taskId = out?.task_id;
+          if (!taskId) {
+            // Maybe sync response with results
+            const results = out?.results ?? [];
+            const url = results?.[0]?.url;
+            if (url) return { ok: true as const, url, model: `dashscope:${model}` };
+          } else {
+            // Poll
+            for (let i = 0; i < 60; i++) {
+              await new Promise((r) => setTimeout(r, 3000));
+              const poll = await fetch(`${dashscopeBase()}/tasks/${taskId}`, {
+                headers: { Authorization: `Bearer ${dsKey}` },
+                signal: AbortSignal.timeout(20000),
+              });
+              const pollText = await poll.text();
+              let pollJson: Record<string, unknown> = {};
+              try { pollJson = pollText ? JSON.parse(pollText) : {}; } catch { pollJson = {}; }
+              const po = (pollJson as any).output ?? {};
+              const taskStatus = String(po.task_status ?? "");
+              if (taskStatus === "SUCCEEDED") {
+                const results = po.results ?? [];
+                const url = results?.[0]?.url;
+                if (url) return { ok: true as const, url, model: `dashscope:${model}` };
+                return { ok: false as const, error: "DashScope returned no image URL.", status: 502 };
+              }
+              if (taskStatus === "FAILED") {
+                const msg = String(po.message ?? "DashScope image generation failed.").slice(0, 400);
+                // don't return yet, try to fall back to xAI below
+                break;
+              }
+            }
+          }
+        }
+      } catch (e) {
+        // fall through to xAI
+        console.error("DashScope image gen failed, falling back to xAI:", e);
+      }
+    }
+
+    // Fallback: xAI Grok image
     const generated = await xai<{ data?: { url?: string }[] }>(
       "/v1/images/generations",
       {
