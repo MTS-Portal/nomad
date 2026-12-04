@@ -7,7 +7,7 @@ if curl -sf http://127.0.0.1:8080/ >/dev/null 2>&1; then
 fi
 
 # Start the dev server in the background
-node scripts/with-app-env.mjs vite dev --host 0.0.0.0 --port 8080 > /tmp/app-startup.log 2>&1 &
+npm run dev > "$TMPDIR/nomadzz-dev.log" 2>&1 &
 
 # Wait briefly for the server to start
 for i in $(seq 1 30); do
@@ -17,5 +17,5 @@ for i in $(seq 1 30); do
   sleep 1
 done
 
-echo "Dev server failed to start. Check /tmp/app-startup.log" >&2
+echo "Dev server failed to start. Check $TMPDIR/nomadzz-dev.log" >&2
 exit 1
