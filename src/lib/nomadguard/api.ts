@@ -241,7 +241,7 @@ async function resolveVideoModel(requested?: string): Promise<VideoModel> {
   const { activeModel } = await listVideoModels({});
   return videoModelById(activeModel) ?? VIDEO_CHOICES[0];
 }
-const GEMINI_COOKIE = "ng_gemini";
+const OLLAMA_COOKIE = "ng_ollama";
 const HIGGSFIELD_COOKIE = "ng_higgs";
 const CARTESIA_COOKIE = "ng_cartesia";
 
@@ -260,7 +260,7 @@ function secretCookie(maxAge: number) {
 }
 
 export const getStudioStatus = createServerFn({ method: "GET" }).handler(async () => {
-  const geminiConfigured = Boolean(await savedOrBuiltIn(GEMINI_COOKIE, "GEMINI_API_KEY"));
+  const ollamaConfigured = Boolean(await savedOrBuiltIn(OLLAMA_COOKIE, "OLLAMA_API_KEY"));
   const higgsfieldConfigured = Boolean(await savedOrBuiltIn(HIGGSFIELD_COOKIE, "HF_API_KEY"));
   const cartesiaConfigured = Boolean(await savedOrBuiltIn(CARTESIA_COOKIE, "CARTESIA_API_KEY"));
   const { getCookie } = await cookieStore();
