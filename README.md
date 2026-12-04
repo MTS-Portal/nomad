@@ -4,7 +4,7 @@ A working submission for the **AI video advertising challenge**. It turns a mark
 
 **Final ad:** [`public/demo/final-ad.mp4`](public/demo/final-ad.mp4) — 12.04 s, 1080×1920 (9:16), H.264/AAC, Instagram Reels / TikTok ready. Strategy, storyboard, frames and QA report are in [`public/demo/`](public/demo/).
 
-The app opens on a finished demo you can inspect without any API keys. You can also edit the brief and run the workflow live with your own provider key.
+The app opens on a finished demo you can inspect without any API keys. You can also edit the brief and run the workflow live — no account required; sign in only to sync projects to Firebase.
 
 ---
 
@@ -17,7 +17,7 @@ npm install
 npm run dev
 ```
 
-Open the URL printed by Vite. The demo project lives at `/studio/demo`; the brief editor is `/`.
+Open the URL printed by Vite. The demo project lives at `/studio/demo-nomadguard`; the brief editor is `/`.
 
 ```bash
 npm test          # 73 tests: strategy, jobs, provider adapters, media QA

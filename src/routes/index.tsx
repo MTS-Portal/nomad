@@ -36,16 +36,15 @@ function Home() {
   async function createProject() {
     const text = prompt.trim();
     if (text.length < 12) return;
-    if (!user) {
-      sessionStorage.setItem("ng-draft", JSON.stringify({ prompt: text, duration, aspect }));
-      void navigate({ to: "/login" });
+    if (file && !user) {
+      setError("Sign in to attach a reference image, or create without one.");
       return;
     }
     setBusy(true);
     setError(null);
     try {
       let referenceUrl: string | null = null;
-      if (file) {
+      if (file && user) {
         if (!file.type.startsWith("image/") || file.size > 8_000_000) {
           throw new Error("Use an image under 8 MB.");
         }
@@ -86,7 +85,7 @@ function Home() {
         <p className="text-sm font-medium text-emerald">Advertisement studio</p>
         <h1 className="mt-2 text-[1.75rem] leading-tight text-ink sm:text-5xl">What do you want to create today?</h1>
         <p className="mt-3 max-w-xl text-sm text-muted sm:text-base">
-          Describe a film. Sign in to save it to your account. The finished NomadGuard spot can be watched without an account.
+          Describe a film and start without an account. Sign in if you want projects saved to your Firebase account.
         </p>
 
         <form
@@ -149,10 +148,30 @@ function Home() {
               </select>
             </label>
             <button type="submit" disabled={busy} className="col-span-2 min-h-11 rounded-full bg-navy px-4 text-sm text-on-navy disabled:opacity-60 sm:ml-auto sm:w-auto">
-              {user ? "Create video" : "Sign in to create"}
+              Create video
             </button>
           </div>
         </form>
+
+        <div className="mt-2 flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => setPrompt(DEFAULT_PROMPT)}
+            className="rounded-full border border-emerald bg-mist px-3 py-2 text-sm text-emerald"
+          >
+            Prefill travel ad prompt
+          </button>
+          {TEMPLATES.map((template) => (
+            <button
+              key={template.id}
+              type="button"
+              onClick={() => setPrompt(template.prompt)}
+              className="rounded-full border border-line bg-mist px-3 py-2 text-sm text-ink hover:border-emerald"
+            >
+              {template.label}
+            </button>
+          ))}
+        </div>
 
         <div className="mt-5 flex flex-wrap gap-2">
           {TEMPLATES.map((template) => (

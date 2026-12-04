@@ -1,5 +1,6 @@
 import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
 import { normalizePlan, planFailureMessage } from "./strategy";
+import { LOCAL_PLAN_NOTE, localPlan } from "./local-planner";
 import { ProviderError } from "./video-provider";
 import { DashScopeProvider } from "./providers/dashscope.ts";
 import { GenMagicProvider } from "./providers/genmagic.ts";
@@ -257,8 +258,10 @@ export const getStudioStatus = createServerFn({ method: "GET" }).handler(async (
   const higgsfieldConfigured = Boolean(await savedOrBuiltIn(HIGGSFIELD_COOKIE, "HF_API_KEY"));
   const cartesiaConfigured = Boolean(await savedOrBuiltIn(CARTESIA_COOKIE, "CARTESIA_API_KEY"));
   const xaiConfigured = Boolean(await grokKey());
+  const dashscopeConfigured = await dashscopeKey().then(Boolean).catch(() => false);
   return {
     xaiConfigured,
+    dashscopeConfigured,
     geminiConfigured,
     higgsfieldConfigured,
     cartesiaConfigured,
@@ -528,8 +531,12 @@ export const planAdvertisement = createServerFn({ method: "POST" })
   })
   .handler(async ({ data }) => {
     const ask = `${PLAN_INSTRUCTION}\nDuration: ${data.duration} seconds. Aspect ratio: ${data.aspectRatio}.\nBrief:\n${data.brief}${data.revision ? `\nRevision request:\n${data.revision}` : ""}`;
+    const fallback = (reason: string) => {
+      const plan = normalizePlan(localPlan(data.brief, data.duration, data.aspectRatio));
+      return { ok: true as const, ...plan, model: "local-heuristic", notice: `${LOCAL_PLAN_NOTE} (${reason.slice(0, 200)})` };
+    };
     const first = await completeJson(ask);
-    if (!first.ok) return { ok: false as const, error: first.error };
+    if (!first.ok) return fallback(first.error);
     const content = first.data.choices?.[0]?.message?.content ?? "";
     try {
       const plan = normalizePlan(JSON.parse(extractLoose(content)));
@@ -538,12 +545,12 @@ export const planAdvertisement = createServerFn({ method: "POST" })
       const repair = await completeJson(
         `${ask}\n\nThe previous response failed validation: ${planFailureMessage(error)}\nPrevious response:\n${content.slice(0, 4000)}\nReturn corrected JSON only.`,
       );
-      if (!repair.ok) return { ok: false as const, error: repair.error };
+      if (!repair.ok) return fallback(repair.error);
       try {
         const plan = normalizePlan(JSON.parse(extractLoose(repair.data.choices?.[0]?.message?.content ?? "")));
         return { ok: true as const, ...plan, model: "grok-4.5", repaired: true };
       } catch (repairError) {
-        return { ok: false as const, error: planFailureMessage(repairError) };
+        return fallback(planFailureMessage(repairError));
       }
     }
   });

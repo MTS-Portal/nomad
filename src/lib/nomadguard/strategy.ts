@@ -54,7 +54,7 @@ export function normalizePlan(raw: unknown): Plan {
   if (!raw || typeof raw !== "object") throw new Error("Plan payload was empty.");
   const record = raw as Record<string, unknown>;
   const storySource = record.storyboard ?? record;
-  const strategySource = record.storyboard ? record : record.strategy;
+  const strategySource = record.storyboard ? (record.strategy ?? record) : record.strategy;
   if (!strategySource || typeof strategySource !== "object") {
     throw new Error("Strategy block is missing.");
   }

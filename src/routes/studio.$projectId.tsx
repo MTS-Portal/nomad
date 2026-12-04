@@ -86,7 +86,7 @@ function LiveStudio({ id }: { id: string }) {
     }).then((result) => {
       if (cancelled) return;
       if (!result.ok) {
-        patch(id, { status: "failed", error: result.error });
+        patch(id, { status: "failed", error: (result as { error?: string }).error ?? "Unknown error" });
         return;
       }
       const title = result.storyboard.title || "Untitled advertisement";
@@ -178,7 +178,7 @@ function toModel(project: StudioProject, patch: (id: string, partial: Partial<St
         },
       });
       if (!result.ok) {
-        patch(project.id, { status: "failed", error: result.error });
+        patch(project.id, { status: "failed", error: (result as { error?: string }).error ?? "Unknown error" });
         return;
       }
       patch(project.id, {

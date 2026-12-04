@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { Shell } from "@/components/shell";
 import { clearIntegration, saveIntegration } from "@/lib/firebase";
-import { clearCartesiaKey, clearGeminiKey, clearHiggsfieldKey, getStudioStatus, listVoices, saveCartesiaKey, saveGeminiKey, saveHiggsfieldKey, testHiggsfield, testXai } from "@/lib/nomadguard/api";
+import { clearCartesiaKey, clearGeminiKey, clearHiggsfieldKey, getStudioStatus, listVoices, saveCartesiaKey, saveDashscopeKey, saveGeminiKey, saveHiggsfieldKey, testHiggsfield, testXai } from "@/lib/nomadguard/api";
 import { INTEGRATION_MODELS } from "@/lib/nomadguard/models";
 import { ExtraVideoKeys } from "@/components/extra-video-keys";
 import { useAccount } from "@/lib/nomadguard/session";
@@ -23,6 +23,8 @@ function SettingsPage() {
   const [higgsNote, setHiggsNote] = useState<string | null>(null);
   const [cartesiaKey, setCartesiaKey] = useState("");
   const [cartesiaNote, setCartesiaNote] = useState<string | null>(null);
+  const [dashscopeKey, setDashscopeKey] = useState("");
+  const [dashscopeNote, setDashscopeNote] = useState<string | null>(null);
   const { user } = useAccount();
 
   useEffect(() => {
@@ -54,7 +56,7 @@ function SettingsPage() {
 
   return (
     <Shell>
-      <main className="mx-auto max-w-3xl space-y-4 px-4 py-6 sm:py-10">
+      <main className="mx-auto max-w-3xl space-y-4 px-6 py-6 sm:py-10">
         <h1 className="text-3xl text-ink sm:text-4xl">Server settings</h1>
         <p className="text-muted">
           Grok is configured for this deployment. Other keys are saved to your Firebase account when you are signed in, and to this browser so the server can use them. Model names are listed only here.
@@ -96,6 +98,54 @@ function SettingsPage() {
               ))}
             </ul>
           )}
+        </section>
+
+        <section className="rounded-card border border-line bg-mist p-4">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="font-medium">Dashscope / QwenCloud</h2>
+            <span className="text-sm text-emerald">{status?.dashscopeConfigured ? "Configured" : "Not configured"}</span>
+          </div>
+          <p className="mt-2 text-sm text-muted">
+            Paste the API key copied from Dashscope (QwenCloud). Keys are stored as a browser cookie and are not sent to the server.
+          </p>
+          <ModelList models={INTEGRATION_MODELS.xai} />
+          <form
+            className="mt-3 space-y-3"
+            onSubmit={(event) => {
+              event.preventDefault();
+              setBusy(true);
+              void saveDashscopeKey({ data: { apiKey: dashscopeKey } })
+                .then(async () => {
+                  setDashscopeKey("");
+                  setDashscopeNote("Dashscope API key saved as browser cookie.");
+                  setStatus(await getStudioStatus());
+                })
+                .catch((error: unknown) => {
+                  setDashscopeNote(error instanceof Error ? error.message : "The Dashscope key could not be saved.");
+                })
+                .finally(() => setBusy(false));
+            }}
+          >
+            <label className="block text-sm" htmlFor="dashscope-key">
+              API key
+              <input
+                id="dashscope-key"
+                type="password"
+                name="dashscope-api-key"
+                autoComplete="off"
+                value={dashscopeKey}
+                onChange={(event) => setDashscopeKey(event.target.value)}
+                placeholder="sk-xxx..."
+                className="mt-1 w-full rounded-2xl border border-line bg-paper px-3 py-3 text-ink outline-none"
+              />
+            </label>
+            <div className="flex flex-wrap gap-2">
+              <button type="submit" disabled={busy || dashscopeKey.trim().length < 8} className="min-h-11 rounded-full bg-emerald px-4 text-sm text-on-navy disabled:opacity-60">
+                Save connection
+              </button>
+            </div>
+          </form>
+          {dashscopeNote && <p className="mt-3 text-sm">{dashscopeNote}</p>}
         </section>
 
         <section className="rounded-card border border-line bg-mist p-4">

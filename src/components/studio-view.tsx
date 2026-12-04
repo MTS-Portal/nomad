@@ -10,6 +10,7 @@ import {
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
+import { buildProcessSteps, ProcessRail } from "@/components/process-rail";
 import { generateStill, previewNarration, startImagineVideo, pollImagineVideo, listVideoModels, AUTO_VIDEO_MODEL } from "@/lib/nomadguard/api";
 import type { VideoModel, VideoProviderId } from "@/lib/nomadguard/api";
 import { composeCommercialVideoPrompt, craftStillPrompt } from "@/lib/nomadguard/strategy";
@@ -226,12 +227,23 @@ export function StudioView({ model }: { model: StudioModel }) {
             )}
             <h1 className="text-2xl text-ink sm:text-3xl">{model.name}</h1>
           </div>
-          {model.status === "planning" && (
-            <p className="text-sm text-muted" aria-live="polite">
-              Thinking<span className="thinking-dots" aria-hidden="true" />
-            </p>
-          )}
         </div>
+
+        <ProcessRail
+          steps={buildProcessSteps({
+            demo: model.demo,
+            status: model.status,
+            briefText: model.briefText,
+            strategy: model.strategy,
+            storyboard: model.storyboard,
+            videoUrl: model.videoUrl,
+            qa: model.qa,
+            providerJobId: model.providerJobId,
+            error: model.error,
+            busyScene,
+            videoBusy,
+          })}
+        />
 
         {model.status === "planning" && !model.strategy && (
           <div className="space-y-3" aria-hidden="true">

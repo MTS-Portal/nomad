@@ -42,7 +42,7 @@ A smaller but real AI-introduced issue: the new provider files imported `../vide
 
 ## Supervision practices
 
-- Live-tested DashScope submission and polling with a real key; confirmed a returned task id and `RUNNING` status.
+- Live-tested DashScope submission and polling with a real key; confirmed a returned task id and a later `SUCCEEDED` status with a downloadable video URL.
 - Decoded the final MP4 with ffprobe and ffmpeg rather than trusting provider metadata: 12.04 s, 1080×1920, H.264/AAC, faststart.
 - Extracted frames and visually inspected the hook, continuity, and end card.
 - Ran the app in a real browser at desktop and mobile sizes; checked the console for uncaught errors.
