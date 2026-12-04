@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { Shell } from "@/components/shell";
-import { storageFileUrl } from "@/lib/firebase";
+
 import { useStudio } from "@/lib/nomadguard/store";
 import { DEMO_ID } from "@/lib/nomadguard/types";
 
@@ -12,7 +12,6 @@ const SAMPLES = [
     id: "emotional-baggage",
     title: "Emotional Baggage",
     note: "Generated sample",
-    path: "videos/NomadGuard — Emotional Baggage.mp4",
     poster: "/samples/emotional-baggage.jpg",
   },
   {

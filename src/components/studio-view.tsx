@@ -14,7 +14,8 @@ import { buildProcessSteps, ProcessRail } from "@/components/process-rail";
 import { generateStill, previewNarration, startImagineVideo, pollImagineVideo, listVideoModels, AUTO_VIDEO_MODEL } from "@/lib/nomadguard/api";
 import type { VideoModel, VideoProviderId } from "@/lib/nomadguard/api";
 import { composeCommercialVideoPrompt, craftStillPrompt, runCreativeStrategyBrief } from "@/lib/nomadguard/strategy";
-import type { CreativeQa, QaReport, Storyboard, Strategy } from "@/lib/nomadguard/types"; import { CreativeAngle, SelectedConcept, ProductionHandoff, CreativeStrategyOutput } from "@/lib/nomadguard/strategy";
+import type { CreativeQa, QaReport, Storyboard, Strategy } from "@/lib/nomadguard/types";
+import type { CreativeStrategyOutput, ProductionHandoff } from "@/lib/nomadguard/strategy";
 
 const AGENTS = {
   director: { name: "Creative Director", icon: Clapperboard },
@@ -42,6 +43,7 @@ export type StudioModel = {
   onVideo?: (url: string, providerJobId: string) => void;
   onStatus?: (status: StudioModel["status"], error?: string | null, providerJobId?: string | null) => void;
   onStrategyCompleted?: (handoff: ProductionHandoff) => void;
+  onRevise?: (note: string) => Promise<void>;
 };
 function Agent({ id, children }: { id: keyof typeof AGENTS; children: React.ReactNode }) {
   const agent = AGENTS[id];
@@ -202,11 +204,7 @@ export function StudioView({ model }: { model: StudioModel }) {
       const prompt = composeCommercialVideoPrompt({
         ...model.storyboard,
         // Use the selected angle's concept as the basis
-        scenes: model.storyboard.scenes.map((scene, i) => ({
-      const prompt = composeCommercialVideoPrompt({
-        ...model.storyboard,
-        // Use the selected angle's concept as the basis
-        scenes: model.storyboard.scenes.map((scene, i) => ({
+        scenes: model.storyboard.scenes.map((scene) => ({
           ...scene,
           videoPrompt: `${handoff.creative_direction} ${scene.purpose}`,
         })),
@@ -438,7 +436,7 @@ export function StudioView({ model }: { model: StudioModel }) {
                 <option value={AUTO_VIDEO_MODEL}>
                   Auto — active + available{activeProvider ? ` (${activeProvider})` : ""}
                 </option>
-                {VIDEO_CHOICES.map((m) => (
+                {videoModels.map((m) => (
                   <option key={m.id} value={m.id} disabled={!m.configured} title={m.note}>
                     {m.label}{m.configured ? "" : " — not configured"}
                   </option>
