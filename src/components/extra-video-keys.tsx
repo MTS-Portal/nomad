@@ -3,8 +3,9 @@ import {
   clearDashscopeKey, clearGenmagicKey, clearLumaKey, clearMinimaxKey, clearWanKey,
   saveDashscopeKey, saveGenmagicKey, saveLumaKey, saveMinimaxKey, saveWanKey,
 } from "@/lib/nomadguard/api";
+import { INTEGRATION_MODELS } from "@/lib/nomadguard/models";
 
-type Provider = { name: string; label: string; envName: string; save: (apiKey: string) => Promise<unknown>; clear: () => Promise<unknown> };
+type Provider = { name: keyof typeof INTEGRATION_MODELS; label: string; envName: string; save: (apiKey: string) => Promise<unknown>; clear: () => Promise<unknown> };
 
 const PROVIDERS: Provider[] = [
   { name: "minimax", label: "MiniMax", envName: "MINIMAX_API_KEY", save: (apiKey) => saveMinimaxKey({ data: { apiKey } }), clear: () => clearMinimaxKey({}) },
@@ -30,6 +31,12 @@ function ExtraKeyRow({ p }: { p: Provider }) {
           .finally(() => setBusy(false));
       }}
     >
+      <p className="text-xs font-medium text-muted">Known model catalog</p>
+      <ul className="flex max-h-36 flex-wrap gap-2 overflow-y-auto rounded-2xl bg-paper p-3">
+        {INTEGRATION_MODELS[p.name].map((model) => (
+          <li key={model} className="rounded-full border border-line px-3 py-1 text-xs">{model}</li>
+        ))}
+      </ul>
       <label className="block text-sm font-medium" htmlFor={`extra-${p.name}`}>{p.label} API key</label>
       <input id={`extra-${p.name}`} type="password" value={key} onChange={(e) => setKey(e.target.value)}
         placeholder={`Paste key or set ${p.envName}`} className="min-h-11 w-full rounded-2xl border border-line bg-paper px-3 py-3 text-ink outline-none" autoComplete="off" />

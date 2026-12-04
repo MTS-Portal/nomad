@@ -400,6 +400,89 @@ export const testXai = createServerFn({ method: "POST" }).handler(async () => {
   return { ok: true as const, modelCount: ids.length, models: ids };
 });
 
+async function fetchGeminiModels(): Promise<string[]> {
+  const apiKey = await geminiCredential();
+  if (!apiKey) throw new Error("Gemini is not configured.");
+
+  const models = new Set<string>();
+  const pageTokens = new Set<string>();
+  let pageToken: string | undefined;
+
+  for (let page = 0; page < 20; page += 1) {
+    const url = new URL(`${GEMINI_BASE}/models`);
+    url.searchParams.set("pageSize", "1000");
+    if (pageToken) url.searchParams.set("pageToken", pageToken);
+
+    const response = await fetch(url, {
+      headers: { "x-goog-api-key": apiKey },
+      signal: AbortSignal.timeout(20000),
+    });
+    const text = await response.text();
+    let data: unknown = null;
+    try {
+      data = text ? JSON.parse(text) : null;
+    } catch {
+      throw new Error("Gemini returned an unreadable model catalog.");
+    }
+
+    if (!response.ok) {
+      const message =
+        typeof data === "object" &&
+        data !== null &&
+        "error" in data &&
+        typeof data.error === "object" &&
+        data.error !== null &&
+        "message" in data.error &&
+        typeof data.error.message === "string"
+          ? data.error.message
+          : `Gemini returned ${response.status} while listing models.`;
+      throw new Error(message.slice(0, 400));
+    }
+
+    if (typeof data !== "object" || data === null) {
+      throw new Error("Gemini returned an invalid model catalog.");
+    }
+
+    if ("models" in data && Array.isArray(data.models)) {
+      for (const model of data.models) {
+        if (typeof model !== "object" || model === null || !("name" in model) || typeof model.name !== "string") continue;
+        models.add(model.name.replace(/^models\//, ""));
+      }
+    }
+
+    const nextPageToken =
+      "nextPageToken" in data && typeof data.nextPageToken === "string" ? data.nextPageToken : "";
+    if (!nextPageToken) break;
+    if (pageTokens.has(nextPageToken)) throw new Error("Gemini repeated a model-catalog page.");
+    pageTokens.add(nextPageToken);
+    pageToken = nextPageToken;
+  }
+
+  if (pageToken && pageTokens.size >= 20) throw new Error("Gemini model catalog exceeded the pagination limit.");
+  if (models.size === 0) throw new Error("Gemini returned no model IDs.");
+  return [...models].sort((a, b) => a.localeCompare(b));
+}
+
+export const listProviderModels = createServerFn({ method: "GET" })
+  .validator((input: { provider: string }) => {
+    if (input.provider !== "xai" && input.provider !== "gemini") {
+      throw new Error("Live model discovery is only available for xAI and Gemini.");
+    }
+    return { provider: input.provider };
+  })
+  .handler(async ({ data }) => {
+    if (data.provider === "gemini") return { models: await fetchGeminiModels() };
+
+    const listed = await xai<{ data?: { id?: unknown }[] }>("/v1/models", { method: "GET" }, 20000);
+    if (!listed.ok) throw new Error(listed.error);
+    const models = [...new Set((listed.data.data ?? [])
+      .map((model) => model.id)
+      .filter((id): id is string => typeof id === "string" && id.length > 0))]
+      .sort((a, b) => a.localeCompare(b));
+    if (models.length === 0) throw new Error("xAI returned no model IDs.");
+    return { models };
+  });
+
 
 // ---------- Fast 16s creative: 1 image prompt + 2x8s video prompts; Gemini OR Grok planning; Grok vidgen; merge. ----------
 

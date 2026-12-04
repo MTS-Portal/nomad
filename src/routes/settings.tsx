@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { Shell } from "@/components/shell";
 import { clearIntegration, saveIntegration } from "@/lib/firebase";
-import { clearCartesiaKey, clearGeminiKey, clearHiggsfieldKey, getStudioStatus, listVoices, saveCartesiaKey, saveDashscopeKey, saveGeminiKey, saveHiggsfieldKey, saveMinimaxKey, saveLumaKey, saveGenmagicKey, testHiggsfield, testXai } from "@/lib/nomadguard/api";
+import { clearCartesiaKey, clearGeminiKey, clearHiggsfieldKey, getStudioStatus, listProviderModels, listVoices, saveCartesiaKey, saveDashscopeKey, saveGeminiKey, saveHiggsfieldKey, saveMinimaxKey, saveLumaKey, saveGenmagicKey, testHiggsfield, testXai } from "@/lib/nomadguard/api";
 import { INTEGRATION_MODELS } from "@/lib/nomadguard/models";
 import { ExtraVideoKeys } from "@/components/extra-video-keys";
 import { useAccount } from "@/lib/nomadguard/session";
@@ -10,9 +10,14 @@ import { useAccount } from "@/lib/nomadguard/session";
 export const Route = createFileRoute("/settings")({ component: SettingsPage });
 
 type Status = Awaited<ReturnType<typeof getStudioStatus>>;
+type LiveModelProvider = "xai" | "gemini";
+type ModelProvider = keyof typeof INTEGRATION_MODELS;
 
 function SettingsPage() {
   const [status, setStatus] = useState<Status | null>(null);
+  const [providerModels, setProviderModels] = useState<Record<ModelProvider, readonly string[]>>(INTEGRATION_MODELS);
+  const [modelWarnings, setModelWarnings] = useState<Partial<Record<LiveModelProvider, string>>>({});
+  const [liveModelProviders, setLiveModelProviders] = useState<ReadonlySet<LiveModelProvider>>(() => new Set());
   const [voices, setVoices] = useState<{ id: string; name: string }[] | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -37,6 +42,53 @@ function SettingsPage() {
     void getStudioStatus().then(setStatus);
   }, []);
 
+  useEffect(() => {
+    if (!status) return;
+    let cancelled = false;
+
+    async function refreshProvider(provider: LiveModelProvider, configured: boolean) {
+      if (!configured) {
+        setProviderModels((current) => ({ ...current, [provider]: INTEGRATION_MODELS[provider] }));
+        setModelWarnings((current) => ({ ...current, [provider]: undefined }));
+        setLiveModelProviders((current) => {
+          const next = new Set(current);
+          next.delete(provider);
+          return next;
+        });
+        return;
+      }
+
+      try {
+        const result = await listProviderModels({ data: { provider } });
+        if (cancelled) return;
+        setProviderModels((current) => ({ ...current, [provider]: result.models }));
+        setModelWarnings((current) => ({ ...current, [provider]: undefined }));
+        setLiveModelProviders((current) => new Set(current).add(provider));
+      } catch (error) {
+        if (cancelled) return;
+        setProviderModels((current) => ({ ...current, [provider]: INTEGRATION_MODELS[provider] }));
+        setModelWarnings((current) => ({
+          ...current,
+          [provider]: `Live discovery failed; showing known models. ${error instanceof Error ? error.message : "Unknown model discovery error."}`,
+        }));
+        setLiveModelProviders((current) => {
+          const next = new Set(current);
+          next.delete(provider);
+          return next;
+        });
+      }
+    }
+
+    void Promise.all([
+      refreshProvider("xai", status.xaiConfigured),
+      refreshProvider("gemini", status.geminiConfigured),
+    ]);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [status]);
+
   async function test() {
     setBusy(true);
     setMessage(null);
@@ -46,6 +98,9 @@ function SettingsPage() {
       setMessage(result.error);
       return;
     }
+    setProviderModels((current) => ({ ...current, xai: result.models }));
+    setModelWarnings((current) => ({ ...current, xai: undefined }));
+    setLiveModelProviders((current) => new Set(current).add("xai"));
     setMessage(`Connected. Whitelisted models for this key are listed below.`);
   }
 
@@ -65,7 +120,7 @@ function SettingsPage() {
       <main className="mx-auto max-w-3xl space-y-4 px-6 py-6 sm:py-10">
         <h1 className="text-3xl text-ink sm:text-4xl">Server settings</h1>
         <p className="text-muted">
-          Grok is configured for this deployment. Other keys are saved to your Firebase account when you are signed in, and to this browser so the server can use them. Model names are listed only here.
+          Grok is configured for this deployment. Other keys are saved to your Firebase account when you are signed in, and to this browser so the server can use them. Model lists refresh from provider APIs when available; other providers show a known-model catalog.
         </p>
 
         <section className="rounded-card border border-line bg-mist p-4">
@@ -85,7 +140,7 @@ function SettingsPage() {
             <span className="text-sm text-emerald">{status?.xaiConfigured ? "Configured" : "Not configured"}</span>
           </div>
           <p className="mt-2 text-sm text-muted">The key is stored for this deployment and is not shown here.</p>
-          <ModelList models={INTEGRATION_MODELS.xai} />
+          <ModelList models={providerModels.xai} live={liveModelProviders.has("xai")} canDiscover warning={modelWarnings.xai} />
           <div className="mt-3 flex flex-wrap gap-2">
             <button type="button" disabled={busy} onClick={() => void test()} className="rounded-full bg-navy px-4 py-2 text-sm text-on-navy disabled:opacity-60">
               Test connection
@@ -114,7 +169,7 @@ function SettingsPage() {
           <p className="mt-2 text-sm text-muted">
             Paste the API key copied from Dashscope (QwenCloud). Keys are stored as a browser cookie and are not sent to the server.
           </p>
-          <ModelList models={INTEGRATION_MODELS.xai} />
+          <ModelList models={providerModels.dashscope} />
           <form
             className="mt-3 space-y-3"
             onSubmit={(event) => {
@@ -162,7 +217,7 @@ function SettingsPage() {
           <p className="mt-2 text-sm text-muted">
             Paste the API key copied from Dashscope (QwenCloud). Keys are stored as a browser cookie and are not sent to the server.
           </p>
-          <ModelList models={INTEGRATION_MODELS.xai} />
+          <ModelList models={providerModels.dashscope} />
           <form
             className="mt-3 space-y-3"
             onSubmit={(event) => {
@@ -210,7 +265,7 @@ function SettingsPage() {
           <p className="mt-2 text-sm text-muted">
             Paste the API key copied from MiniMax. Signed-in keys are stored on your Firebase account and are not shown again.
           </p>
-          <ModelList models={INTEGRATION_MODELS.xai} />
+          <ModelList models={providerModels.minimax} />
           <form
             className="mt-3 space-y-3"
             onSubmit={(event) => {
@@ -259,7 +314,7 @@ function SettingsPage() {
           <p className="mt-2 text-sm text-muted">
             Paste the API key copied from Luma. Signed-in keys are stored on your Firebase account and are not shown again.
           </p>
-          <ModelList models={INTEGRATION_MODELS.xai} />
+          <ModelList models={providerModels.luma} />
           <form
             className="mt-3 space-y-3"
             onSubmit={(event) => {
@@ -308,7 +363,7 @@ function SettingsPage() {
           <p className="mt-2 text-sm text-muted">
             Paste the API key copied from GenMagic. Signed-in keys are stored on your Firebase account and are not shown again.
           </p>
-          <ModelList models={INTEGRATION_MODELS.xai} />
+          <ModelList models={providerModels.genmagic} />
           <form
             className="mt-3 space-y-3"
             onSubmit={(event) => {
@@ -357,7 +412,7 @@ function SettingsPage() {
             </span>
           </div>
           <p className="mt-2 text-sm text-muted">Paste the key from Google AI Studio. Signed-in keys are stored on your Firebase account and are not shown again.</p>
-          <ModelList models={INTEGRATION_MODELS.gemini} />
+          <ModelList models={providerModels.gemini} live={liveModelProviders.has("gemini")} canDiscover warning={modelWarnings.gemini} />
           <form
             className="mt-3 space-y-3"
             onSubmit={(event) => {
@@ -428,7 +483,7 @@ function SettingsPage() {
           <p className="mt-2 text-sm text-muted">
             Paste the API key copied from Higgsfield. Paste it as-is. Signed-in keys are stored on your Firebase account.
           </p>
-          <ModelList models={INTEGRATION_MODELS.higgsfield} />
+          <ModelList models={providerModels.higgsfield} />
           <button
             type="button"
             className="mt-3 min-h-11 rounded-full bg-navy px-4 text-sm text-on-navy"
@@ -528,7 +583,7 @@ function SettingsPage() {
             </span>
           </div>
           <p className="mt-2 text-sm text-muted">Paste the key from the Cartesia dashboard. Signed-in keys are stored on your Firebase account and are not shown again.</p>
-          <ModelList models={INTEGRATION_MODELS.cartesia} />
+          <ModelList models={providerModels.cartesia} />
           <form
             className="mt-3 space-y-3"
             onSubmit={(event) => {
@@ -604,15 +659,34 @@ function SettingsPage() {
   );
 }
 
-function ModelList({ models }: { models: readonly string[] }) {
+function ModelList({
+  models,
+  live = false,
+  canDiscover = false,
+  warning,
+}: {
+  models: readonly string[];
+  live?: boolean;
+  canDiscover?: boolean;
+  warning?: string;
+}) {
   return (
-    <ul className="mt-3 flex flex-wrap gap-2">
-      {models.map((model) => (
-        <li key={model} className="rounded-full bg-paper px-3 py-1 text-xs">
-          {model}
-        </li>
-      ))}
-    </ul>
+    <div className="mt-3">
+      <ul className="flex max-h-40 flex-wrap gap-2 overflow-y-auto rounded-2xl bg-paper p-3">
+        {models.map((model) => (
+          <li key={model} className="rounded-full border border-line px-3 py-1 text-xs">
+            {model}
+          </li>
+        ))}
+      </ul>
+      <p className={`mt-2 text-xs ${warning ? "text-warn" : "text-muted"}`}>
+        {warning ?? (live
+          ? "Live model list from this provider."
+          : canDiscover
+            ? "Showing known models until live discovery succeeds."
+            : "Known model catalog; this provider does not expose a compatible model-list API.")}
+      </p>
+    </div>
   );
 }
 
