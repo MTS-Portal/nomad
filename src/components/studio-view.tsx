@@ -13,8 +13,8 @@ import {
 import { buildProcessSteps, ProcessRail } from "@/components/process-rail";
 import { generateStill, previewNarration, startImagineVideo, pollImagineVideo, listVideoModels, AUTO_VIDEO_MODEL } from "@/lib/nomadguard/api";
 import type { VideoModel, VideoProviderId } from "@/lib/nomadguard/api";
-import { composeCommercialVideoPrompt, craftStillPrompt } from "@/lib/nomadguard/strategy";
-import type { CreativeQa, QaReport, Storyboard, Strategy } from "@/lib/nomadguard/types";
+import { composeCommercialVideoPrompt, craftStillPrompt, runCreativeStrategyBrief } from "@/lib/nomadguard/strategy";
+import type { CreativeQa, QaReport, Storyboard, Strategy, CreativeAngle, SelectedConcept, ProductionHandoff, CreativeStrategyOutput } from "@/lib/nomadguard/types";
 
 const AGENTS = {
   director: { name: "Creative Director", icon: Clapperboard },
@@ -86,6 +86,7 @@ function downloadJson(filename: string, data: unknown) {
 
 export function StudioView({ model }: { model: StudioModel }) {
   const [selected, setSelected] = useState(model.strategy?.selectedAngleId ?? "");
+  const [creativeStrategy, setCreativeStrategy] = useState<CreativeStrategyOutput | null>(null);
   const [busyScene, setBusyScene] = useState<string | null>(null);
   const [voiceBusy, setVoiceBusy] = useState(false);
   const [videoBusy, setVideoBusy] = useState(model.status === "generating");
@@ -174,30 +175,69 @@ export function StudioView({ model }: { model: StudioModel }) {
     await audio.play();
   }
 
+  async function beginCreativeStrategy(brief: { brand: string; product: string; target_audience: string; pain_points: string; core_message: string; brand_identity: string; advertising_objective: string; target_platform: string; duration: number; aspect_ratio: string }) {
+    setCreativeStrategy(null);
+    try {
+      const output = await runCreativeStrategyBrief(videoModel as string, brief);
+      setCreativeStrategy(output);
+      // Automatically select the first angle and proceed to storyboard
+      setSelected(output.selected_concept.angle_id);
+      // Store the production handoff for the next step
+      model.onStatus?.("strategyCompleted", output.production_handoff, null);
+    } catch (error) {
+      setLocalError(error instanceof Error ? error.message : "Creative strategy failed.");
+    }
+  }
+
   async function beginVideo() {
     if (!model.storyboard) return;
     setConfirmVideo(false);
     setVideoBusy(true);
     setLocalError(null);
-    model.onStatus?.("generating", null, model.providerJobId ?? null);
-    const prompt = composeCommercialVideoPrompt(model.storyboard);
-    const openingStill = model.storyboard.scenes.find((scene) => scene.still?.startsWith("https://"))?.still;
-    const started = await startImagineVideo({
-      data: {
-        prompt,
-        duration: model.storyboard.duration,
-        aspectRatio: model.storyboard.aspectRatio,
-        imageUrl: openingStill,
-        model: videoModel,
-      },
-    });
-    if (!started.ok) {
-      setVideoBusy(false);
-      model.onStatus?.("failed", started.error, null);
+    // If we have a completed creative strategy, proceed to storyboard
+    if (creativeStrategy) {
+      model.onStatus?.("strategyCompleted", creativeStrategy.production_handoff, null);
+      // Continue to storyboard generation using the selected angle
+      const handoff = creativeStrategy.production_handoff;
+      const prompt = composeCommercialVideoPrompt({
+        ...model.storyboard,
+        // Use the selected angle's concept as the basis
+        scenes: model.storyboard.scenes.map((scene, i) => ({
+          ...scene,
+          videoPrompt: `${handoff.creative_direction} ${scene.purpose}`,
+        })),
+      });
+      const started = await startImagineVideo({
+        data: {
+          prompt,
+          duration: handoff.duration_seconds,
+          aspectRatio: handoff.aspect_ratio,
+          model: videoModel,
+        },
+      });
+      if (!started.ok) {
+        setVideoBusy(false);
+        model.onStatus?.("failed", started.error, null);
+        return;
+      }
+      model.onStatus?.("generating", null, started.providerJobId);
+      await watch(started.providerJobId);
       return;
     }
-    model.onStatus?.("generating", null, started.providerJobId);
-    await watch(started.providerJobId);
+    // Otherwise, run creative strategy first
+    const brief = {
+      brand: model.briefText || "NomadGuard",
+      product: "NomadGuard travel insurance",
+      target_audience: "travelers experiencing unexpected disruptions",
+      pain_points: "flight cancellations, lost luggage, trip delays",
+      core_message: "feel confident when travel disruptions occur",
+      brand_identity: "premium, reliable, protective",
+      advertising_objective: "promote NomadGuard travel insurance",
+      target_platform: "social media advertisement",
+      duration: 12,
+      aspect_ratio: model.storyboard?.aspectRatio ?? "9:16",
+    };
+    await beginCreativeStrategy(brief);
   }
 
   useEffect(() => {
