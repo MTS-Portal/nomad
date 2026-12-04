@@ -147,24 +147,24 @@ export interface CreativeStrategyOutput {
   production_handoff: ProductionHandoff;
 }
 
-// NEW: Creative strategy agent using Gemini Interactions API
-const GEMINI_INTERACTIONS_BASE = "https://generativelanguage.googleapis.com/v1beta/interactions";
+// Creative strategy agent using Ollama Cloud API
+const OLLAMA_BASE = "https://ollama.com/api/chat";
 
-async function geminiInteractions(apiKey: string, payload: any): Promise<string> {
-  const response = await fetch(GEMINI_INTERACTIONS_BASE, {
+async function ollamaInteractions(apiKey: string, payload: any): Promise<string> {
+  const response = await fetch(OLLAMA_BASE, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      "x-goog-api-key": apiKey,
+      Authorization: `Bearer ${apiKey}`,
     },
     body: JSON.stringify(payload),
   });
   if (!response.ok) {
     const errText = await response.text();
-    throw new Error(`Gemini Interactions API error: ${response.status} - ${errText}`);
+    throw new Error(`Ollama API error: ${response.status} - ${errText}`);
   }
   const data = await response.json();
-  return data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+  return data?.message?.content || "";
 }
 
 // Run the creative strategy agent as the first process in the workflow
@@ -204,7 +204,7 @@ export async function runCreativeStrategyBrief(
 
   };
 
-  const text = await geminiInteractions(apiKey, payload);
+  const text = await ollamaInteractions(apiKey, payload);
   const raw = extractJson(text);
 
   // Validate required fields
