@@ -20,7 +20,7 @@ function ExtraKeyRow({ p }: { p: Provider }) {
   const [busy, setBusy] = useState(false);
   return (
     <form
-      className="rounded-card border border-line p-4"
+      className="space-y-3 rounded-card border border-line bg-mist p-4"
       onSubmit={(event) => {
         event.preventDefault();
         setBusy(true); setNote(null);
@@ -31,20 +31,20 @@ function ExtraKeyRow({ p }: { p: Provider }) {
       }}
     >
       <label className="block text-sm font-medium" htmlFor={`extra-${p.name}`}>{p.label} API key</label>
-      <div className="mt-1 flex flex-wrap gap-2">
-        <input id={`extra-${p.name}`} type="password" value={key} onChange={(e) => setKey(e.target.value)}
-          placeholder={`Paste key or set ${p.envName}`} className="min-w-0 flex-1 rounded-card border border-line bg-paper px-3 py-2 text-sm" autoComplete="off" />
-        <button type="submit" disabled={busy} className="rounded-full bg-navy px-4 py-2 text-sm text-on-navy disabled:opacity-60">Save</button>
-        <button type="button" onClick={() => void p.clear().then(() => setNote("Cleared."))} className="rounded-full border border-line px-4 py-2 text-sm">Clear</button>
+      <input id={`extra-${p.name}`} type="password" value={key} onChange={(e) => setKey(e.target.value)}
+        placeholder={`Paste key or set ${p.envName}`} className="min-h-11 w-full rounded-2xl border border-line bg-paper px-3 py-3 text-ink outline-none" autoComplete="off" />
+      <div className="flex flex-wrap gap-2">
+        <button type="submit" disabled={busy} className="min-h-11 rounded-full bg-navy px-4 text-sm text-on-navy disabled:opacity-60">Save</button>
+        <button type="button" onClick={() => void p.clear().then(() => setNote("Cleared."))} className="min-h-11 rounded-full border border-line px-4 text-sm">Clear</button>
       </div>
-      {note && <p className="mt-2 text-sm text-muted">{note}</p>}
+      {note && <p className="text-sm text-muted">{note}</p>}
     </form>
   );
 }
 
 export function ExtraVideoKeys() {
   return (
-    <section className="mt-6 space-y-3">
+    <section className="mx-auto mt-6 max-w-3xl space-y-4 px-6 pb-6 sm:pb-10">
       <h2 className="text-lg font-semibold">More video providers (integration-ready)</h2>
       <p className="text-sm text-muted">
         Add a key to mark the provider configured and unlock its listed models in the video dropdown. Models are listed honestly;

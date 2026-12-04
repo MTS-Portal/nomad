@@ -259,9 +259,15 @@ export const getStudioStatus = createServerFn({ method: "GET" }).handler(async (
   const cartesiaConfigured = Boolean(await savedOrBuiltIn(CARTESIA_COOKIE, "CARTESIA_API_KEY"));
   const xaiConfigured = Boolean(await grokKey());
   const dashscopeConfigured = await dashscopeKey().then(Boolean).catch(() => false);
+  const minimaxConfigured = Boolean(savedOrBuiltIn(MINIMAX_COOKIE, "MINIMAX_API_KEY"));
+  const lumaConfigured = Boolean(savedOrBuiltIn(LUMA_COOKIE, "LUMA_API_KEY"));
+  const genmagicConfigured = Boolean(savedOrBuiltIn(GENMAGIC_COOKIE, "GENMAGIC_API_KEY"));
   return {
     xaiConfigured,
     dashscopeConfigured,
+    minimaxConfigured,
+    lumaConfigured,
+    genmagicConfigured,
     geminiConfigured,
     higgsfieldConfigured,
     cartesiaConfigured,

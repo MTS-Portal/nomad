@@ -15,7 +15,34 @@ function ImagesPage() {
   const { user } = useAccount();
   const [prompt, setPrompt] = useState("");
   const [aspect, setAspect] = useState<(typeof RATIOS)[number]>("9:16");
-  const [busy, setBusy] = useState(false);
+
+  // Precreated image generation prompts
+  const IMAGE_PROMPTS = [
+    {
+      id: "traveler",
+      label: "Traveler at airport",
+      prompt:
+        "A Filipino traveler in a sand coat, bright airport, medium close-up, natural light.",
+    },
+    {
+      id: "portrait",
+      label: "Portrait shot",
+      prompt:
+        "A close-up portrait of a confident woman, soft studio lighting, 85mm lens, shallow depth of field.",
+    },
+    {
+      id: "landscape",
+      label: "Landscape view",
+      prompt:
+        "Wide landscape of mountains at sunrise, golden hour, dramatic sky, ultra wide angle.",
+    },
+    {
+      id: "cyber",
+      label: "Cyberpunk city",
+      prompt:
+        "Neon-lit cyberpunk city street at night, rain-slicked streets, reflections, futuristic vehicles.",
+    },
+  ];  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [shots, setShots] = useState<Shot[]>([]);
 
@@ -97,6 +124,25 @@ function ImagesPage() {
             placeholder="A Filipino traveler in a sand coat, bright airport, medium close-up, natural light."
             className="min-h-32 w-full resize-none bg-transparent px-2 py-2 text-base outline-none"
           />
+          <div className="mb-3 grid grid-cols-4 gap-1.5">
+            {IMAGE_PROMPTS.map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => setPrompt(p.prompt)}
+                className={`rounded-full border px-3 py-1.5 text-sm text-ink ${prompt === p.prompt ? "bg-emerald text-on-emerald" : "border-line"}`}
+              >
+                {p.label}
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={() => setPrompt("")}
+              className="rounded-full border px-3 py-1.5 text-sm text-muted"
+            >
+              Clear
+            </button>
+          </div>
           <div className="mt-2 grid grid-cols-3 gap-2">
             {RATIOS.map((ratio) => (
               <button

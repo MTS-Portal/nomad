@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { Shell } from "@/components/shell";
 import { clearIntegration, saveIntegration } from "@/lib/firebase";
-import { clearCartesiaKey, clearGeminiKey, clearHiggsfieldKey, getStudioStatus, listVoices, saveCartesiaKey, saveDashscopeKey, saveGeminiKey, saveHiggsfieldKey, testHiggsfield, testXai } from "@/lib/nomadguard/api";
+import { clearCartesiaKey, clearGeminiKey, clearHiggsfieldKey, getStudioStatus, listVoices, saveCartesiaKey, saveDashscopeKey, saveGeminiKey, saveHiggsfieldKey, saveMinimaxKey, saveLumaKey, saveGenmagicKey, testHiggsfield, testXai } from "@/lib/nomadguard/api";
 import { INTEGRATION_MODELS } from "@/lib/nomadguard/models";
 import { ExtraVideoKeys } from "@/components/extra-video-keys";
 import { useAccount } from "@/lib/nomadguard/session";
@@ -25,6 +25,12 @@ function SettingsPage() {
   const [cartesiaNote, setCartesiaNote] = useState<string | null>(null);
   const [dashscopeKey, setDashscopeKey] = useState("");
   const [dashscopeNote, setDashscopeNote] = useState<string | null>(null);
+  const [minimaxKey, setMinimaxKey] = useState("");
+  const [minimaxNote, setMinimaxNote] = useState<string | null>(null);
+  const [lumaKey, setLumaKey] = useState("");
+  const [lumaNote, setLumaNote] = useState<string | null>(null);
+  const [genmagicKey, setGenmagicKey] = useState("");
+  const [genmagicNote, setGenmagicNote] = useState<string | null>(null);
   const { user } = useAccount();
 
   useEffect(() => {
@@ -146,6 +152,201 @@ function SettingsPage() {
             </div>
           </form>
           {dashscopeNote && <p className="mt-3 text-sm">{dashscopeNote}</p>}
+        </section>
+
+        <section className="rounded-card border border-line bg-mist p-4">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="font-medium">Dashscope / QwenCloud</h2>
+            <span className="text-sm text-emerald">{status?.dashscopeConfigured ? "Configured" : "Not configured"}</span>
+          </div>
+          <p className="mt-2 text-sm text-muted">
+            Paste the API key copied from Dashscope (QwenCloud). Keys are stored as a browser cookie and are not sent to the server.
+          </p>
+          <ModelList models={INTEGRATION_MODELS.xai} />
+          <form
+            className="mt-3 space-y-3"
+            onSubmit={(event) => {
+              event.preventDefault();
+              setBusy(true);
+              void saveDashscopeKey({ data: { apiKey: dashscopeKey } })
+                .then(async () => {
+                  setDashscopeKey("");
+                  setDashscopeNote("Dashscope API key saved as browser cookie.");
+                  setStatus(await getStudioStatus());
+                })
+                .catch((error: unknown) => {
+                  setDashscopeNote(error instanceof Error ? error.message : "The Dashscope key could not be saved.");
+                })
+                .finally(() => setBusy(false));
+            }}
+          >
+            <label className="block text-sm" htmlFor="dashscope-key">
+              API key
+              <input
+                id="dashscope-key"
+                type="password"
+                name="dashscope-api-key"
+                autoComplete="off"
+                value={dashscopeKey}
+                onChange={(event) => setDashscopeKey(event.target.value)}
+                placeholder="sk-xxx..."
+                className="mt-1 w-full rounded-2xl border border-line bg-paper px-3 py-3 text-ink outline-none"
+              />
+            </label>
+            <div className="flex flex-wrap gap-2">
+              <button type="submit" disabled={busy || dashscopeKey.trim().length < 8} className="min-h-11 rounded-full bg-emerald px-4 text-sm text-on-navy disabled:opacity-60">
+                Save connection
+              </button>
+            </div>
+          </form>
+          {dashscopeNote && <p className="mt-3 text-sm">{dashscopeNote}</p>}
+        </section>
+
+        <section className="rounded-card border border-line bg-mist p-4">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="font-medium">MiniMax</h2>
+            <span className="text-sm text-emerald">{status?.minimaxConfigured ? "Configured" : "Not configured"}</span>
+          </div>
+          <p className="mt-2 text-sm text-muted">
+            Paste the API key copied from MiniMax. Signed-in keys are stored on your Firebase account and are not shown again.
+          </p>
+          <ModelList models={INTEGRATION_MODELS.xai} />
+          <form
+            className="mt-3 space-y-3"
+            onSubmit={(event) => {
+              event.preventDefault();
+              setBusy(true);
+              void saveMinimaxKey({ data: { apiKey: minimaxKey } })
+                .then(async () => {
+                  if (user) await saveIntegration(user.uid, "minimax", minimaxKey);
+                  setMinimaxKey("");
+                  setMinimaxNote(user ? "MiniMax API key saved to your Firebase account." : "MiniMax API key saved for this browser. Sign in to keep it on your account.");
+                  setStatus(await getStudioStatus());
+                })
+                .catch((error: unknown) => {
+                  setMinimaxNote(error instanceof Error ? error.message : "The MiniMax key could not be saved.");
+                })
+                .finally(() => setBusy(false));
+            }}
+          >
+            <label className="block text-sm" htmlFor="minimax-key">
+              API key
+              <input
+                id="minimax-key"
+                type="password"
+                name="minimax-api-key"
+                autoComplete="off"
+                value={minimaxKey}
+                onChange={(event) => setMinimaxKey(event.target.value)}
+                placeholder="mmx-..."
+                className="mt-1 w-full rounded-2xl border border-line bg-paper px-3 py-3 text-ink outline-none"
+              />
+            </label>
+            <div className="flex flex-wrap gap-2">
+              <button type="submit" disabled={busy || minimaxKey.trim().length < 8} className="min-h-11 rounded-full bg-navy px-4 text-sm text-on-navy disabled:opacity-60">
+                Save connection
+              </button>
+            </div>
+          </form>
+          {minimaxNote && <p className="mt-3 text-sm">{minimaxNote}</p>}
+        </section>
+
+        <section className="rounded-card border border-line bg-mist p-4">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="font-medium">Luma</h2>
+            <span className="text-sm text-emerald">{status?.lumaConfigured ? "Configured" : "Not configured"}</span>
+          </div>
+          <p className="mt-2 text-sm text-muted">
+            Paste the API key copied from Luma. Signed-in keys are stored on your Firebase account and are not shown again.
+          </p>
+          <ModelList models={INTEGRATION_MODELS.xai} />
+          <form
+            className="mt-3 space-y-3"
+            onSubmit={(event) => {
+              event.preventDefault();
+              setBusy(true);
+              void saveLumaKey({ data: { apiKey: lumaKey } })
+                .then(async () => {
+                  if (user) await saveIntegration(user.uid, "luma", lumaKey);
+                  setLumaKey("");
+                  setLumaNote(user ? "Luma API key saved to your Firebase account." : "Luma API key saved for this browser. Sign in to keep it on your account.");
+                  setStatus(await getStudioStatus());
+                })
+                .catch((error: unknown) => {
+                  setLumaNote(error instanceof Error ? error.message : "The Luma key could not be saved.");
+                })
+                .finally(() => setBusy(false));
+            }}
+          >
+            <label className="block text-sm" htmlFor="luma-key">
+              API key
+              <input
+                id="luma-key"
+                type="password"
+                name="luma-api-key"
+                autoComplete="off"
+                value={lumaKey}
+                onChange={(event) => setLumaKey(event.target.value)}
+                placeholder="lu-..."
+                className="mt-1 w-full rounded-2xl border border-line bg-paper px-3 py-3 text-ink outline-none"
+              />
+            </label>
+            <div className="flex flex-wrap gap-2">
+              <button type="submit" disabled={busy || lumaKey.trim().length < 8} className="min-h-11 rounded-full bg-navy px-4 text-sm text-on-navy disabled:opacity-60">
+                Save connection
+              </button>
+            </div>
+          </form>
+          {lumaNote && <p className="mt-3 text-sm">{lumaNote}</p>}
+        </section>
+
+        <section className="rounded-card border border-line bg-mist p-4">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="font-medium">GenMagic</h2>
+            <span className="text-sm text-emerald">{status?.genmagicConfigured ? "Configured" : "Not configured"}</span>
+          </div>
+          <p className="mt-2 text-sm text-muted">
+            Paste the API key copied from GenMagic. Signed-in keys are stored on your Firebase account and are not shown again.
+          </p>
+          <ModelList models={INTEGRATION_MODELS.xai} />
+          <form
+            className="mt-3 space-y-3"
+            onSubmit={(event) => {
+              event.preventDefault();
+              setBusy(true);
+              void saveGenmagicKey({ data: { apiKey: genmagicKey } })
+                .then(async () => {
+                  if (user) await saveIntegration(user.uid, "genmagic", genmagicKey);
+                  setGenmagicKey("");
+                  setGenmagicNote(user ? "GenMagic API key saved to your Firebase account." : "GenMagic API key saved for this browser. Sign in to keep it on your account.");
+                  setStatus(await getStudioStatus());
+                })
+                .catch((error: unknown) => {
+                  setGenmagicNote(error instanceof Error ? error.message : "The GenMagic key could not be saved.");
+                })
+                .finally(() => setBusy(false));
+            }}
+          >
+            <label className="block text-sm" htmlFor="genmagic-key">
+              API key
+              <input
+                id="genmagic-key"
+                type="password"
+                name="genmagic-api-key"
+                autoComplete="off"
+                value={genmagicKey}
+                onChange={(event) => setGenmagicKey(event.target.value)}
+                placeholder="gm_..."
+                className="mt-1 w-full rounded-2xl border border-line bg-paper px-3 py-3 text-ink outline-none"
+              />
+            </label>
+            <div className="flex flex-wrap gap-2">
+              <button type="submit" disabled={busy || genmagicKey.trim().length < 8} className="min-h-11 rounded-full bg-navy px-4 text-sm text-on-navy disabled:opacity-60">
+                Save connection
+              </button>
+            </div>
+          </form>
+          {genmagicNote && <p className="mt-3 text-sm">{genmagicNote}</p>}
         </section>
 
         <section className="rounded-card border border-line bg-mist p-4">
