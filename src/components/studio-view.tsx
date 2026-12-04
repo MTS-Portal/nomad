@@ -14,7 +14,7 @@ import { buildProcessSteps, ProcessRail } from "@/components/process-rail";
 import { generateStill, previewNarration, startImagineVideo, pollImagineVideo, listVideoModels, AUTO_VIDEO_MODEL } from "@/lib/nomadguard/api";
 import type { VideoModel, VideoProviderId } from "@/lib/nomadguard/api";
 import { composeCommercialVideoPrompt, craftStillPrompt, runCreativeStrategyBrief } from "@/lib/nomadguard/strategy";
-import type { CreativeQa, QaReport, Storyboard, Strategy, CreativeAngle, SelectedConcept, ProductionHandoff, CreativeStrategyOutput } from "@/lib/nomadguard/types";
+import type { CreativeQa, QaReport, Storyboard, Strategy } from "@/lib/nomadguard/types"; import { CreativeAngle, SelectedConcept, ProductionHandoff, CreativeStrategyOutput } from "@/lib/nomadguard/strategy";
 
 const AGENTS = {
   director: { name: "Creative Director", icon: Clapperboard },
@@ -41,9 +41,7 @@ export type StudioModel = {
   onPatchStoryboard?: (board: Storyboard) => void;
   onVideo?: (url: string, providerJobId: string) => void;
   onStatus?: (status: StudioModel["status"], error?: string | null, providerJobId?: string | null) => void;
-  onRevise?: (note: string) => Promise<void>;
-};
-
+  onStrategyCompleted?: (handoff: ProductionHandoff) => void;
 function Agent({ id, children }: { id: keyof typeof AGENTS; children: React.ReactNode }) {
   const agent = AGENTS[id];
   const Icon = agent.icon;
@@ -182,8 +180,8 @@ export function StudioView({ model }: { model: StudioModel }) {
       setCreativeStrategy(output);
       // Automatically select the first angle and proceed to storyboard
       setSelected(output.selected_concept.angle_id);
-      // Store the production handoff for the next step
-      model.onStatus?.("strategyCompleted", output.production_handoff, null);
+      // Notify via the new onStrategyCompleted callback
+      model.onStrategyCompleted?.(output.production_handoff);
     } catch (error) {
       setLocalError(error instanceof Error ? error.message : "Creative strategy failed.");
     }
@@ -196,9 +194,14 @@ export function StudioView({ model }: { model: StudioModel }) {
     setLocalError(null);
     // If we have a completed creative strategy, proceed to storyboard
     if (creativeStrategy) {
-      model.onStatus?.("strategyCompleted", creativeStrategy.production_handoff, null);
+      // Notify via the new onStrategyCompleted callback
+      model.onStrategyCompleted?.(creativeStrategy.production_handoff);
       // Continue to storyboard generation using the selected angle
       const handoff = creativeStrategy.production_handoff;
+      const prompt = composeCommercialVideoPrompt({
+        ...model.storyboard,
+        // Use the selected angle's concept as the basis
+        scenes: model.storyboard.scenes.map((scene, i) => ({
       const prompt = composeCommercialVideoPrompt({
         ...model.storyboard,
         // Use the selected angle's concept as the basis
