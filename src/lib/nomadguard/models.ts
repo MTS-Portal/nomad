@@ -7,7 +7,6 @@ export const INTEGRATION_MODELS = {
     "gemini-2.5-flash",
     "gemini-2.5-flash-image",
     "gemini-omni-1.2-flash",
-    "deepseek-v4.1-flash",
     "veo-2.0-generate-001",
     "veo-3.1-generate-preview",
     "veo-3.1-fast-generate-preview",
@@ -42,4 +41,5 @@ export const INTEGRATION_MODELS = {
     "bytedance/seedance-2.5",
     "google/gemini-omni-1.2-flash",
   ],
+  ollama: ["deepseek-v4.1-flash"],
 } as const;

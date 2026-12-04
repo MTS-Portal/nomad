@@ -175,11 +175,10 @@ async function savedOrBuiltIn(cookieName: string, envName: string) {
   return process.env[envName]?.trim() || getCookie(cookieName)?.trim() || "";
 }
 
-const GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta";
+const OLLAMA_BASE = "https://ollama.com/api";
 
-async function geminiCredential(): Promise<string | null> {
-  const { getCookie } = await cookieStore();
-  const key = getCookie(GEMINI_COOKIE)?.trim() || process.env.GEMINI_API_KEY?.trim() || "";
+async function ollamaCredential(): Promise<string | null> {
+  const key = (await savedOrBuiltIn(OLLAMA_COOKIE, "OLLAMA_API_KEY")).trim();
   return key || null;
 }
 
