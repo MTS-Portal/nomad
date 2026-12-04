@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { Shell } from "@/components/shell";
 import { clearIntegration, saveIntegration } from "@/lib/firebase";
-import { clearCartesiaKey, clearHiggsfieldKey, clearOllamaKey, clearXaiKey, getStudioStatus, listProviderModels, listVoices, saveCartesiaKey, saveDashscopeKey, saveHiggsfieldKey, saveMinimaxKey, saveLumaKey, saveGenmagicKey, saveOllamaKey, saveXaiKey, testHiggsfield, testXai } from "@/lib/nomadguard/api";
+import { clearCartesiaKey, clearGeminiKey, clearHiggsfieldKey, clearOllamaKey, clearXaiKey, getStudioStatus, listProviderModels, listVoices, saveCartesiaKey, saveDashscopeKey, saveGeminiKey, saveHiggsfieldKey, saveMinimaxKey, saveLumaKey, saveGenmagicKey, saveOllamaKey, saveXaiKey, testHiggsfield, testXai } from "@/lib/nomadguard/api";
 import { INTEGRATION_MODELS } from "@/lib/nomadguard/models";
 import { ExtraVideoKeys } from "@/components/extra-video-keys";
 import { useAccount } from "@/lib/nomadguard/session";

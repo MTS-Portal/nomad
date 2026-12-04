@@ -371,6 +371,12 @@ export const saveGeminiKey = createServerFn({ method: "POST" })
     return { ok: true as const };
   });
 
+export const clearGeminiKey = createServerFn({ method: "POST" }).handler(async () => {
+  const { setCookie } = await cookieStore();
+  setCookie(GEMINI_COOKIE, "", secretCookie(0));
+  return { ok: true as const };
+});
+
 // --- Integration-ready extra video providers: add your key, no route re-wiring needed. ---
 function makeKeyFns(cookieName: string, label: string, exportSet: string) {
   return { cookieName, label, exportSet };
