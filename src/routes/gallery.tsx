@@ -53,6 +53,12 @@ const COMPLETED_EXAMPLES = [
     note: "Completed example (Grok)",
     src: "https://firebasestorage.googleapis.com/v0/b/beatrice-os.firebasestorage.app/o/videos%2Fgrok-video-47181bb3-738c-4c3b-9cca-d4862cccbfd4.mp4?alt=media&token=7cffa710-9156-4037-b2d9-ffacb19699b7",
   },
+  {
+    id: "same-flight-different-experience",
+    title: "Same Flight, Different Experience",
+    note: "Completed example",
+    src: "https://firebasestorage.googleapis.com/v0/b/beatrice-os.firebasestorage.app/o/videos%2FSame%20Flight%2C%20Different%20Experience.mp4?alt=media&token=15d000a5-4540-42ba-afa8-e574664efc12",
+  },
 ] as const;
 
 function GalleryPage() {
