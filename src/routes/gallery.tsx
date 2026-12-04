@@ -22,6 +22,39 @@ const SAMPLES = [
   },
 ] as const;
 
+const COMPLETED_EXAMPLES = [
+  {
+    id: "calm-chaos",
+    title: "Calm in the Chaos",
+    note: "Completed example",
+    src: "https://firebasestorage.googleapis.com/v0/b/beatrice-os.firebasestorage.app/o/videos%2FNomadGuard%20%E2%80%94%20Calm%20in%20the%20Chaos.mp4?alt=media&token=c0730297-4168-4ed1-b2e0-4cfe781f23d3",
+  },
+  {
+    id: "domino-effect",
+    title: "The Domino Effect",
+    note: "Completed example",
+    src: "https://firebasestorage.googleapis.com/v0/b/beatrice-os.firebasestorage.app/o/videos%2FNomadGuard_%20The%20Domino%20Effect.mp4?alt=media&token=fcbbeb26-b853-4867-9239-311a0b13a3ff",
+  },
+  {
+    id: "unexpected-vacation",
+    title: "The Unexpected Vacation",
+    note: "Completed example",
+    src: "https://firebasestorage.googleapis.com/v0/b/beatrice-os.firebasestorage.app/o/videos%2FThe%20Unexpected%20Vacation.mp4?alt=media&token=79de19ca-be11-4b53-a027-7e61b8e680a7",
+  },
+  {
+    id: "emotional-baggage-final",
+    title: "Emotional Baggage",
+    note: "Completed example",
+    src: "https://firebasestorage.googleapis.com/v0/b/beatrice-os.firebasestorage.app/o/videos%2FNomadGuard%20%E2%80%94%20Emotional%20Baggage.mp4?alt=media&token=0840154d-2933-4f0c-8b27-814b44a29619",
+  },
+  {
+    id: "grok-spot",
+    title: "Travel Calm Spot",
+    note: "Completed example (Grok)",
+    src: "https://firebasestorage.googleapis.com/v0/b/beatrice-os.firebasestorage.app/o/videos%2Fgrok-video-47181bb3-738c-4c3b-9cca-d4862cccbfd4.mp4?alt=media&token=7cffa710-9156-4037-b2d9-ffacb19699b7",
+  },
+] as const;
+
 function GalleryPage() {
   const projects = useStudio((state) => state.projects);
   const [ready, setReady] = useState(false);
@@ -39,7 +72,7 @@ function GalleryPage() {
     <Shell>
       <main className="mx-auto max-w-5xl px-4 py-6 sm:py-10">
         <h1 className="text-3xl text-ink sm:text-4xl">Gallery</h1>
-        <p className="mt-2 max-w-xl text-muted">Generated samples displayed as poster images.</p>
+        <p className="mt-2 max-w-xl text-muted">Generated samples and completed NomadGuard examples.</p>
         <section className="mt-6 rounded-card border border-line bg-mist p-3 sm:p-4">
           <img key={active.id} src={active.poster} alt={active.title} className="reel-frame mx-auto object-cover" />
           <div className="mx-auto mt-3 flex max-w-sm items-center justify-between gap-3">
@@ -50,7 +83,27 @@ function GalleryPage() {
           </div>
         </section>
 
-        <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <h2 className="mt-8 text-lg font-medium text-ink">Completed examples</h2>
+        <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {COMPLETED_EXAMPLES.map((example) => (
+            <a
+              key={example.id}
+              href={example.src}
+              target="_blank"
+              rel="noreferrer"
+              className="overflow-hidden rounded-card border border-line bg-mist"
+            >
+              <video src={example.src} muted playsInline preload="metadata" className="gallery-still" />
+              <span className="block px-4 py-3">
+                <span className="block text-xs font-medium tracking-wide text-emerald">{example.note}</span>
+                <span className="font-medium">{example.title}</span>
+              </span>
+            </a>
+          ))}
+        </div>
+
+        <h2 className="mt-10 text-lg font-medium text-ink">Your films & demos</h2>
+        <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {SAMPLES.map((sample) => (
             <button
               key={sample.id}
