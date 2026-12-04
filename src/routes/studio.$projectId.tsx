@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { Shell } from "@/components/shell";
 import { StudioView, type StudioModel } from "@/components/studio-view";
 import { planAdvertisement } from "@/lib/nomadguard/api";
+import { settlePlanRequest } from "@/lib/nomadguard/planning";
 import { useStudio, type StudioProject } from "@/lib/nomadguard/store";
 import { firebaseAuth, persistVideoToFirebase } from "@/lib/firebase";
 import { DEMO_ID, type QaReport, type Storyboard, type Strategy } from "@/lib/nomadguard/types";
@@ -81,24 +82,40 @@ function LiveStudio({ id }: { id: string }) {
     if (planned.current === id) return;
     planned.current = id;
     let cancelled = false;
-    void planAdvertisement({
-      data: { brief: project.briefText, duration: project.duration, aspectRatio: project.aspectRatio },
-    }).then((result) => {
-      if (cancelled) return;
-      if (!result.ok) {
-        patch(id, { status: "failed", error: (result as { error?: string }).error ?? "Unknown error" });
-        return;
+    void (async () => {
+      try {
+        const settled = await settlePlanRequest(() =>
+          planAdvertisement({
+            data: { brief: project.briefText, duration: project.duration, aspectRatio: project.aspectRatio },
+          }),
+        );
+        if (cancelled) return;
+        if (!settled.ok) {
+          patch(id, { status: "failed", error: settled.error });
+          return;
+        }
+        const result = settled.result;
+        if (!result.ok) {
+          patch(id, { status: "failed", error: (result as { error?: string }).error ?? "Unknown error" });
+          return;
+        }
+        const title = result.storyboard.title || "Untitled advertisement";
+        patch(id, {
+          name: title,
+          strategy: result.strategy,
+          storyboard: result.storyboard,
+          model: result.model,
+          status: "planned",
+          error: null,
+        });
+      } catch (error) {
+        if (cancelled) return;
+        patch(id, {
+          status: "failed",
+          error: error instanceof Error ? error.message : "Planning failed.",
+        });
       }
-      const title = result.storyboard.title || "Untitled advertisement";
-      patch(id, {
-        name: title,
-        strategy: result.strategy,
-        storyboard: result.storyboard,
-        model: result.model,
-        status: "planned",
-        error: null,
-      });
-    });
+    })();
     return () => {
       cancelled = true;
     };
