@@ -177,10 +177,17 @@ async function savedOrBuiltIn(cookieName: string, envName: string) {
 }
 
 const OLLAMA_BASE = "https://ollama.com/api";
+const GEMINI_COOKIE = "ng_gemini";
+const GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta";
 
 async function ollamaCredential(): Promise<string | null> {
   const { getCookie } = await cookieStore();
   const key = getCookie(OLLAMA_COOKIE)?.trim() || process.env.OLLAMA_API_KEY?.trim() || "";
+  return key || null;
+}
+
+async function geminiCredential(): Promise<string | null> {
+  const key = (await savedOrBuiltIn(GEMINI_COOKIE, "GEMINI_API_KEY")).trim();
   return key || null;
 }
 
