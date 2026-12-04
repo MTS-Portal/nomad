@@ -87,7 +87,11 @@ function videoModelById(id: string | undefined): VideoModel | undefined {
   return VIDEO_CHOICES.find((choice) => choice.id === id);
 }
 
-const grokKey = createServerOnlyFn(async () => (process.env.XAI_API_KEY ?? "").trim());
+const XAI_COOKIE = "ng_xai";
+const grokKey = createServerOnlyFn(async () => {
+  const { getCookie } = await cookieStore();
+  return getCookie(XAI_COOKIE)?.trim() || process.env.XAI_API_KEY?.trim() || "";
+});
 
 type XaiResult<T> = { ok: true; data: T } | { ok: false; error: string; status: number };
 
@@ -257,6 +261,8 @@ export const getStudioStatus = createServerFn({ method: "GET" }).handler(async (
   const geminiConfigured = Boolean(await savedOrBuiltIn(GEMINI_COOKIE, "GEMINI_API_KEY"));
   const higgsfieldConfigured = Boolean(await savedOrBuiltIn(HIGGSFIELD_COOKIE, "HF_API_KEY"));
   const cartesiaConfigured = Boolean(await savedOrBuiltIn(CARTESIA_COOKIE, "CARTESIA_API_KEY"));
+  const { getCookie } = await cookieStore();
+  const xaiSaved = Boolean(getCookie(XAI_COOKIE)?.trim());
   const xaiConfigured = Boolean(await grokKey());
   const dashscopeConfigured = await dashscopeKey().then(Boolean).catch(() => false);
   const minimaxConfigured = Boolean(savedOrBuiltIn(MINIMAX_COOKIE, "MINIMAX_API_KEY"));
@@ -264,6 +270,7 @@ export const getStudioStatus = createServerFn({ method: "GET" }).handler(async (
   const genmagicConfigured = Boolean(savedOrBuiltIn(GENMAGIC_COOKIE, "GENMAGIC_API_KEY"));
   return {
     xaiConfigured,
+    xaiSaved,
     dashscopeConfigured,
     minimaxConfigured,
     lumaConfigured,
@@ -299,6 +306,25 @@ export const getStudioStatus = createServerFn({ method: "GET" }).handler(async (
       genmagic: { label: "GenMagic", configured: await providerCredential(GENMAGIC_COOKIE, "GENMAGIC_API_KEY").then(Boolean).catch(() => false), capabilities: ["video"], integration: "ready" },
     },
   };
+});
+
+export const saveXaiKey = createServerFn({ method: "POST" })
+  .validator((input: { apiKey: string }) => {
+    const apiKey = input.apiKey?.trim() ?? "";
+    if (apiKey.length < 8 || apiKey.length > 500) throw new Error("Paste a valid xAI API key.");
+    if (/\s/.test(apiKey)) throw new Error("The xAI key should be one line, without spaces.");
+    return { apiKey };
+  })
+  .handler(async ({ data }) => {
+    const { setCookie } = await cookieStore();
+    setCookie(XAI_COOKIE, data.apiKey, secretCookie(60 * 60 * 24 * 30));
+    return { ok: true as const };
+  });
+
+export const clearXaiKey = createServerFn({ method: "POST" }).handler(async () => {
+  const { setCookie } = await cookieStore();
+  setCookie(XAI_COOKIE, "", secretCookie(0));
+  return { ok: true as const };
 });
 
 export const saveGeminiKey = createServerFn({ method: "POST" })

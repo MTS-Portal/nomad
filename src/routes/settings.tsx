@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { Shell } from "@/components/shell";
 import { clearIntegration, saveIntegration } from "@/lib/firebase";
-import { clearCartesiaKey, clearGeminiKey, clearHiggsfieldKey, getStudioStatus, listProviderModels, listVoices, saveCartesiaKey, saveDashscopeKey, saveGeminiKey, saveHiggsfieldKey, saveMinimaxKey, saveLumaKey, saveGenmagicKey, testHiggsfield, testXai } from "@/lib/nomadguard/api";
+import { clearCartesiaKey, clearGeminiKey, clearHiggsfieldKey, clearXaiKey, getStudioStatus, listProviderModels, listVoices, saveCartesiaKey, saveDashscopeKey, saveGeminiKey, saveHiggsfieldKey, saveMinimaxKey, saveLumaKey, saveGenmagicKey, saveXaiKey, testHiggsfield, testXai } from "@/lib/nomadguard/api";
 import { INTEGRATION_MODELS } from "@/lib/nomadguard/models";
 import { ExtraVideoKeys } from "@/components/extra-video-keys";
 import { useAccount } from "@/lib/nomadguard/session";
@@ -18,6 +18,8 @@ function SettingsPage() {
   const [providerModels, setProviderModels] = useState<Record<ModelProvider, readonly string[]>>(INTEGRATION_MODELS);
   const [modelWarnings, setModelWarnings] = useState<Partial<Record<LiveModelProvider, string>>>({});
   const [liveModelProviders, setLiveModelProviders] = useState<ReadonlySet<LiveModelProvider>>(() => new Set());
+  const [xaiKey, setXaiKey] = useState("");
+  const [xaiNote, setXaiNote] = useState<string | null>(null);
   const [voices, setVoices] = useState<{ id: string; name: string }[] | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -120,7 +122,7 @@ function SettingsPage() {
       <main className="mx-auto max-w-3xl space-y-4 px-6 py-6 sm:py-10">
         <h1 className="text-3xl text-ink sm:text-4xl">Server settings</h1>
         <p className="text-muted">
-          Grok is configured for this deployment. Other keys are saved to your Firebase account when you are signed in, and to this browser so the server can use them. Model lists refresh from provider APIs when available; other providers show a known-model catalog.
+          Provider keys are saved in a secure browser cookie and to your Firebase account when signed in. Model lists refresh from provider APIs when available; other providers show a known-model catalog.
         </p>
 
         <section className="rounded-card border border-line bg-mist p-4">
@@ -139,7 +141,70 @@ function SettingsPage() {
             <h2 className="font-medium">Grok / xAI</h2>
             <span className="text-sm text-emerald">{status?.xaiConfigured ? "Configured" : "Not configured"}</span>
           </div>
-          <p className="mt-2 text-sm text-muted">The key is stored for this deployment and is not shown here.</p>
+          <p className="mt-2 text-sm text-muted">
+            Add an xAI key to discover models and use Grok. A saved browser key takes priority over the deployment key and is never shown again.
+          </p>
+          <form
+            className="mt-3 space-y-3"
+            onSubmit={(event) => {
+              event.preventDefault();
+              setBusy(true);
+              setXaiNote(null);
+              void saveXaiKey({ data: { apiKey: xaiKey } })
+                .then(async () => {
+                  if (user) await saveIntegration(user.uid, "xai", xaiKey);
+                  setXaiKey("");
+                  setXaiNote(user ? "xAI API key saved to your Firebase account." : "xAI API key saved for this browser. Sign in to keep it on your account.");
+                  setStatus(await getStudioStatus());
+                })
+                .catch((error: unknown) => {
+                  setXaiNote(error instanceof Error ? error.message : "The xAI key could not be saved.");
+                })
+                .finally(() => setBusy(false));
+            }}
+          >
+            <label className="block text-sm" htmlFor="xai-key">
+              API key
+              <input
+                id="xai-key"
+                type="password"
+                name="xai-api-key"
+                autoComplete="off"
+                value={xaiKey}
+                onChange={(event) => setXaiKey(event.target.value)}
+                placeholder="xai-..."
+                className="mt-1 w-full rounded-2xl border border-line bg-paper px-3 py-3 text-ink outline-none"
+              />
+            </label>
+            <div className="flex flex-wrap gap-2">
+              <button type="submit" disabled={busy || xaiKey.trim().length < 8} className="min-h-11 rounded-full bg-navy px-4 text-sm text-on-navy disabled:opacity-60">
+                Save xAI key
+              </button>
+              {status?.xaiSaved && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  className="min-h-11 rounded-full border border-line px-4 text-sm disabled:opacity-60"
+                  onClick={() => {
+                    setBusy(true);
+                    void clearXaiKey()
+                      .then(async () => {
+                        if (user) await clearIntegration(user.uid, "xai");
+                        setXaiNote("Saved xAI key removed. A deployment key, if configured, will still be used.");
+                        setStatus(await getStudioStatus());
+                      })
+                      .catch((error: unknown) => {
+                        setXaiNote(error instanceof Error ? error.message : "The saved xAI key could not be removed.");
+                      })
+                      .finally(() => setBusy(false));
+                  }}
+                >
+                  Remove saved key
+                </button>
+              )}
+            </div>
+          </form>
+          {xaiNote && <p className="mt-3 text-sm">{xaiNote}</p>}
           <ModelList models={providerModels.xai} live={liveModelProviders.has("xai")} canDiscover warning={modelWarnings.xai} />
           <div className="mt-3 flex flex-wrap gap-2">
             <button type="button" disabled={busy} onClick={() => void test()} className="rounded-full bg-navy px-4 py-2 text-sm text-on-navy disabled:opacity-60">
