@@ -2,9 +2,27 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { composeCommercialVideoPrompt, extractJson, normalizePlan } from "./strategy.ts";
+import { readOllamaChatStream } from "./ollama.ts";
 
 const demoStrategy = JSON.parse(readFileSync(new URL("../../../public/demo/strategy.json", import.meta.url), "utf8"));
 const demoStory = JSON.parse(readFileSync(new URL("../../../public/demo/storyboard.json", import.meta.url), "utf8"));
+
+test("Ollama Cloud stream reader joins content across split NDJSON chunks", async () => {
+  const encoder = new TextEncoder();
+  const streamText = [
+    JSON.stringify({ message: { content: '{"status":' }, done: false }),
+    JSON.stringify({ message: { content: '"completed"}' }, done: true }),
+  ].join("\n");
+  const split = 37;
+  const response = new Response(new ReadableStream({
+    start(controller) {
+      controller.enqueue(encoder.encode(streamText.slice(0, split)));
+      controller.enqueue(encoder.encode(streamText.slice(split)));
+      controller.close();
+    },
+  }));
+  assert.equal(await readOllamaChatStream(response), '{"status":"completed"}');
+});
 
 test("the produced plan has three angles, a selected concept, and a 12 second storyboard", () => {
   const plan = normalizePlan({ ...demoStrategy, storyboard: demoStory });

@@ -262,6 +262,7 @@ function secretCookie(maxAge: number) {
 }
 
 export const getStudioStatus = createServerFn({ method: "GET" }).handler(async () => {
+  const geminiConfigured = Boolean(await geminiCredential());
   const ollamaConfigured = Boolean(await ollamaCredential());
   const higgsfieldConfigured = Boolean(await savedOrBuiltIn(HIGGSFIELD_COOKIE, "HF_API_KEY"));
   const cartesiaConfigured = Boolean(await savedOrBuiltIn(CARTESIA_COOKIE, "CARTESIA_API_KEY"));
@@ -274,8 +275,8 @@ export const getStudioStatus = createServerFn({ method: "GET" }).handler(async (
   const lumaConfigured = Boolean(savedOrBuiltIn(LUMA_COOKIE, "LUMA_API_KEY"));
   const genmagicConfigured = Boolean(savedOrBuiltIn(GENMAGIC_COOKIE, "GENMAGIC_API_KEY"));
   return {
+    geminiConfigured,
     xaiConfigured,
-    xaiSaved,
     dashscopeConfigured,
     minimaxConfigured,
     lumaConfigured,
