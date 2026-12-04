@@ -1,9 +1,11 @@
 import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
-import { normalizePlan, planFailureMessage } from "./strategy";
+import { normalizePlan, planFailureMessage, runCreativeStrategyBrief } from "./strategy";
+import type { CreativeStrategyBrief } from "./strategy";
 import { LOCAL_PLAN_NOTE, localPlan } from "./local-planner";
 import { ProviderError } from "./video-provider";
 import { DashScopeProvider } from "./providers/dashscope.ts";
 import { GenMagicProvider } from "./providers/genmagic.ts";
+import { CREATIVE_STRATEGY_MODEL } from "./models";
 
 const IMAGE_MODEL = "grok-imagine-image-2.0";
 const VIDEO_MODEL = "grok-imagine-video-1.5";
@@ -524,7 +526,7 @@ async function completeJsonGemini(system: string, user: string): Promise<{ ok: t
   const apiKey = await geminiCredential();
   if (!apiKey) return { ok: false, error: "Gemini is not configured." };
   // Prefer fast Gemini; fall back handled by caller.
-  const model = "gemini-2.5-flash";
+  const model = CREATIVE_STRATEGY_MODEL;
   try {
     const response = await fetch(`${GEMINI_BASE}/models/${model}:generateContent`, {
       method: "POST",

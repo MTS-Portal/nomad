@@ -1,3 +1,5 @@
+export const CREATIVE_STRATEGY_MODEL = "gemini-3.8-flash";
+
 export const INTEGRATION_MODELS = {
   xai: ["grok-4.5", "grok-imagine-image-2.0", "grok-imagine-video-1.5", "grok-voice"],
   gemini: [
