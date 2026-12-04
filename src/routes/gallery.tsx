@@ -60,12 +60,14 @@ function GalleryPage() {
   const [ready, setReady] = useState(false);
 
   const [activeId, setActiveId] = useState<(typeof SAMPLES)[number]["id"]>("emotional-baggage");
+  const [activeVideoId, setActiveVideoId] = useState<string | null>(null);
   useEffect(() => {
     void useStudio.persist.rehydrate();
     setReady(true);
   }, []);
 
   const active = SAMPLES.find((sample) => sample.id === activeId) ?? SAMPLES[0];
+  const activeVideo = COMPLETED_EXAMPLES.find((ex) => ex.id === activeVideoId) ?? null;
   const films = Object.values(projects).filter((project) => project.videoUrl);
 
   return (
@@ -83,22 +85,40 @@ function GalleryPage() {
           </div>
         </section>
 
+        {activeVideo && (
+          <section className="mt-8 rounded-card border border-line bg-mist p-3 sm:p-4">
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <div>
+                <p className="text-xs font-medium tracking-wide text-emerald">{activeVideo.note}</p>
+                <p className="font-medium">{activeVideo.title}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveVideoId(null)}
+                className="rounded-full border border-line px-3 py-1 text-sm text-muted hover:text-ink"
+              >
+                Close
+              </button>
+            </div>
+            <video key={activeVideo.id} src={activeVideo.src} controls playsInline className="mx-auto w-full max-w-3xl rounded-xl bg-black" />
+          </section>
+        )}
+
         <h2 className="mt-8 text-lg font-medium text-ink">Completed examples</h2>
         <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {COMPLETED_EXAMPLES.map((example) => (
-            <a
+            <button
               key={example.id}
-              href={example.src}
-              target="_blank"
-              rel="noreferrer"
-              className="overflow-hidden rounded-card border border-line bg-mist"
+              type="button"
+              onClick={() => setActiveVideoId(example.id)}
+              className={`overflow-hidden rounded-card border bg-mist text-left ${activeVideoId === example.id ? "border-emerald" : "border-line"}`}
             >
               <video src={example.src} muted playsInline preload="metadata" className="gallery-still" />
               <span className="block px-4 py-3">
                 <span className="block text-xs font-medium tracking-wide text-emerald">{example.note}</span>
                 <span className="font-medium">{example.title}</span>
               </span>
-            </a>
+            </button>
           ))}
         </div>
 
