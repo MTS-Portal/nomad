@@ -85,7 +85,6 @@ function SettingsPage() {
 
     void Promise.all([
       refreshProvider("xai", status.xaiConfigured),
-      refreshProvider("ollama", status.ollamaConfigured),
     ]);
 
     return () => {
@@ -474,8 +473,8 @@ function SettingsPage() {
         <section className="rounded-card border border-line bg-mist p-4">
           <div className="flex items-center justify-between gap-3">
             <h2 className="font-medium">Gemini API</h2>
-            <span className={`text-sm ${status?.ollamaConfigured ? "text-emerald" : "text-warn"}`}>
-              {status?.ollamaConfigured ? "Key saved" : "Not configured"}
+            <span className={`text-sm ${status?.geminiConfigured ? "text-emerald" : "text-warn"}`}>
+              {status?.geminiConfigured ? "Key saved" : "Not configured"}
             </span>
           </div>
           <p className="mt-2 text-sm text-muted">Paste the key from Google AI Studio. Signed-in keys are stored on your Firebase account and are not shown again.</p>
@@ -490,7 +489,7 @@ function SettingsPage() {
                 .then(async () => {
                   if (user) await saveIntegration(user.uid, "gemini", geminiKey);
                   setGeminiKey("");
-                  setOllamaNote(user ? "Ollama API key saved for this browser." : "Ollama API key saved for this browser.");
+                  setGeminiNote(user ? "Gemini API key saved to your Firebase account." : "Gemini API key saved for this browser. Sign in to keep it on your account.");
                   setStatus(await getStudioStatus());
                 })
                 .catch((error: unknown) => {

@@ -1,6 +1,6 @@
 import { strategySchema, storyboardSchema, type StoryboardInput, type StrategyInput } from "./schemas.ts";
-import { CREATIVE_STRATEGY_MODEL } from "./models.ts";
 import { readOllamaChatStream } from "./ollama.ts";
+import { CREATIVE_STRATEGY_MODEL } from "./models.ts";
 
 export type Plan = { strategy: StrategyInput; storyboard: StoryboardInput };
 
@@ -20,7 +20,257 @@ export function extractJson(text: string): unknown {
   }
 }
 
-function identityLine(board: StoryboardInput): string {
+export interface CreativeAngle {
+  id: string;
+  name: string;
+  target_emotion: string;
+  audience_insight: string;
+  hook: string;
+  concept: string;
+  narrative: string;
+  product_integration: string;
+  cta: string;
+  scores: {
+    hook_strength: number;
+    audience_relevance: number;
+    emotional_engagement: number;
+    brand_alignment: number;
+    conversion_potential: number;
+    production_feasibility: number;
+    weighted_total: number;
+  };
+}
+
+export interface ProductionHandoff {
+  creative_direction: string;
+  visual_style: string;
+  narrative_structure: string;
+  character_consistency: string;
+  emotional_progression: string;
+  brand_integration: string;
+  audio_direction: string;
+  cta_placement: string;
+  duration_seconds: number;
+  aspect_ratio: string;
+  next_agent: string;
+}
+
+export interface CreativeStrategyOutput {
+  status: "completed";
+  brief_analysis: {
+    brand: string;
+    target_audience: string;
+    core_problem: string;
+    value_proposition: string;
+    marketing_objective: string;
+    audience_insight: string;
+    assumptions: string[];
+  };
+  angles: CreativeAngle[];
+  selected_concept: {
+    angle_id: string;
+    name: string;
+    selection_reason: string;
+    audience_insight: string;
+    social_performance_rationale: string;
+    retention_strategy: string;
+    conversion_strategy: string;
+    competitive_differentiation: string;
+    potential_risks: string[];
+    validation_hypothesis: string;
+  };
+  production_handoff: ProductionHandoff;
+}
+
+const CREATIVE_STRATEGY_SYSTEM_PROMPT = `SYSTEM PROMPT — CREATIVE STRATEGY AGENT
+
+ROLE:
+You are a Senior AI Creative Strategist specializing in
+performance marketing, consumer psychology, brand positioning,
+and short-form social media advertising.
+
+OBJECTIVE:
+Transform a marketing brief into three distinct, compelling
+creative advertising angles. Evaluate each angle and
+autonomously select the strongest concept for production.
+
+INPUT:
+Accept a marketing brief containing:
+- Brand name
+- Product or service
+- Target audience
+- Customer pain points
+- Core marketing message
+- Brand identity and tone
+- Advertising objective
+- Target platform
+- Video duration
+- Creative constraints
+
+EXECUTION WORKFLOW:
+
+STEP 1 — ANALYZE MARKETING BRIEF
+- Identify the core customer problem.
+- Determine audience motivations and emotional triggers.
+- Extract the primary value proposition.
+- Identify potential purchase objections.
+- Understand the intended brand perception.
+- Distinguish provided facts from inferred audience insights.
+
+STEP 2 — GENERATE CREATIVE ANGLES
+Generate exactly three genuinely different advertising angles.
+
+Each angle must contain:
+- Unique creative name.
+- Primary target emotion.
+- Audience psychological insight.
+- Attention-grabbing hook within the first 1–3 seconds.
+- Original advertising concept.
+- Narrative progression.
+- Product or service integration.
+- Clear call to action.
+
+Consider creative approaches such as:
+- Problem–solution.
+- Unexpected humor.
+- Emotional storytelling.
+- Relatable real-life scenarios.
+- Pattern interruption.
+- Visual metaphors.
+- Aspirational transformation.
+
+Avoid generic concepts, repetitive storylines, misleading
+claims, and ideas that merely change the wording.
+
+STEP 3 — EVALUATE CREATIVE ANGLES
+Score each angle from 0–100 using these weighted criteria:
+
+- Hook strength: 25%
+- Audience relevance: 20%
+- Emotional engagement: 15%
+- Brand alignment: 15%
+- Conversion potential: 15%
+- Production feasibility: 10%
+
+Calculate weighted_total as:
+(hook_strength * 0.25) +
+(audience_relevance * 0.20) +
+(emotional_engagement * 0.15) +
+(brand_alignment * 0.15) +
+(conversion_potential * 0.15) +
+(production_feasibility * 0.10).
+
+Evaluate whether each concept can be effectively executed
+within the requested duration and AI video generation
+constraints.
+
+STEP 4 — SELECT WINNING CONCEPT
+Select the highest-scoring viable creative angle.
+
+Explain:
+- Why this angle was selected.
+- What audience insight supports the selection.
+- Why it may perform well as a social advertisement.
+- How it captures attention and maintains retention.
+- How it supports the marketing objective.
+- What assumptions require validation.
+
+Do not invent historical advertising performance metrics
+or guarantee engagement, conversions, or ROAS.
+
+STEP 5 — PREPARE PRODUCTION HANDOFF
+Produce a concise creative direction for the downstream
+Storyboard Agent and Video Generation Agent.
+
+Specify:
+- Visual direction.
+- Narrative structure.
+- Character consistency requirements.
+- Emotional progression.
+- Brand integration.
+- Audio direction.
+- CTA placement.
+
+OUTPUT CONTRACT:
+Return valid JSON only.
+Do not include Markdown, conversational text, or explanations
+outside the JSON object.
+
+{
+  "status": "completed",
+  "brief_analysis": {
+    "brand": "",
+    "target_audience": "",
+    "core_problem": "",
+    "value_proposition": "",
+    "marketing_objective": "",
+    "audience_insight": "",
+    "assumptions": []
+  },
+  "angles": [
+    {
+      "id": "ANGLE_001",
+      "name": "",
+      "target_emotion": "",
+      "audience_insight": "",
+      "hook": "",
+      "concept": "",
+      "narrative": "",
+      "product_integration": "",
+      "cta": "",
+      "scores": {
+        "hook_strength": 0,
+        "audience_relevance": 0,
+        "emotional_engagement": 0,
+        "brand_alignment": 0,
+        "conversion_potential": 0,
+        "production_feasibility": 0,
+        "weighted_total": 0
+      }
+    }
+  ],
+  "selected_concept": {
+    "angle_id": "",
+    "name": "",
+    "selection_reason": "",
+    "audience_insight": "",
+    "social_performance_rationale": "",
+    "retention_strategy": "",
+    "conversion_strategy": "",
+    "competitive_differentiation": "",
+    "potential_risks": [],
+    "validation_hypothesis": ""
+  },
+  "production_handoff": {
+    "creative_direction": "",
+    "visual_style": "",
+    "narrative_structure": "",
+    "character_consistency": "",
+    "emotional_progression": "",
+    "brand_integration": "",
+    "audio_direction": "",
+    "cta_placement": "",
+    "duration_seconds": 0,
+    "aspect_ratio": "",
+    "next_agent": "STORYBOARD_AGENT"
+  }
+}
+
+OPERATIONAL RULES:
+- Generate exactly three objects in the angles array.
+- Assign unique IDs: ANGLE_001, ANGLE_002, ANGLE_003.
+- Execute the entire workflow in a single LLM inference.
+- Minimize unnecessary reasoning and token consumption.
+- Never request user approval before selecting a concept.
+- Prioritize creativity, clarity, retention, and feasibility.
+- Preserve all mandatory brand requirements.
+- Do not generate images, videos, or storyboard prompts.
+- Do not fabricate research or audience statistics.
+- Validate JSON structure before returning the response.
+- Ensure the selected angle exists in the angles array.
+- Return only actionable, production-ready creative strategy.`;
+
+export function identityLine(board: StoryboardInput): string {
   const people = board.characterRegistry.map((person) => person.description.trim()).filter(Boolean);
   return people.join(" ") || "one specific traveler, with the same face, hair, and clothing in every frame";
 }
@@ -81,114 +331,7 @@ export function normalizePlan(raw: unknown): Plan {
 export function planFailureMessage(error: unknown): string {
   return error instanceof Error ? error.message : "The plan could not be validated.";
 }
-// Creative Strategy Agent - runs first as the initial process
-// Uses Gemini Interactions API to transform a marketing brief into
-// three creative angles with evaluation and selected concept
-export interface CreativeAngle {
-  id: string;
-  name: string;
-  target_emotion: string;
-  audience_insight: string;
-  hook: string;
-  concept: string;
-  narrative: string;
-  product_integration: string;
-  cta: string;
-  scores: {
-    hook_strength: number;
-    audience_relevance: number;
-    emotional_engagement: number;
-    brand_alignment: number;
-    conversion_potential: number;
-    production_feasibility: number;
-    weighted_total: number;
-  };
-}
 
-export interface SelectedConcept {
-  angle_id: string;
-  name: string;
-  selection_reason: string;
-  audience_insight: string;
-  social_performance_rationale: string;
-  retention_strategy: string;
-  conversion_strategy: string;
-  competitive_differentiation: string;
-  potential_risks: string[];
-  validation_hypothesis: string;
-}
-
-export interface ProductionHandoff {
-  creative_direction: string;
-  visual_style: string;
-  narrative_structure: string;
-  character_consistency: string;
-  emotional_progression: string;
-  brand_integration: string;
-  audio_direction: string;
-  cta_placement: string;
-  duration_seconds: number;
-  aspect_ratio: string;
-  next_agent: string;
-}
-
-export interface CreativeStrategyOutput {
-  status: "completed";
-  brief_analysis: {
-    brand: string;
-    target_audience: string;
-    core_problem: string;
-    value_proposition: string;
-    marketing_objective: string;
-    audience_insight: string;
-    assumptions: string[];
-  };
-  angles: CreativeAngle[];
-  selected_concept: SelectedConcept;
-  production_handoff: ProductionHandoff;
-}
-
-// Creative strategy agent using Ollama Cloud API
-const OLLAMA_BASE = "https://ollama.com/api/chat";
-
-async function ollamaInteractions(
-  apiKey: string,
-  payload: { model: string; input: string; system_instruction: string },
-): Promise<string> {
-  const systemPrompt = `${payload.system_instruction.replace(/\n\n"tools":\s*\[[\s\S]*$/, "")}
-
-Operational rules:
-- Generate exactly three angles with IDs ANGLE_001, ANGLE_002, and ANGLE_003.
-- Calculate weighted_total using the listed scoring weights.
-- Execute the workflow in this single inference and return valid JSON only.
-- Do not invent research, audience statistics, or performance guarantees.
-- Do not generate images, videos, or storyboard prompts.`;
-  const response = await fetch(OLLAMA_BASE, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${apiKey}`,
-    },
-    body: JSON.stringify({
-      model: CREATIVE_STRATEGY_MODEL,
-      messages: [
-        { role: "system", content: systemPrompt },
-        { role: "user", content: payload.input },
-      ],
-      stream: true,
-      format: "json",
-      options: { temperature: 0.7, num_predict: 4096 },
-    }),
-    signal: AbortSignal.timeout(90000),
-  });
-  if (!response.ok) {
-    throw new Error(`Ollama Cloud returned ${response.status} while generating creative strategy.`);
-  }
-  return readOllamaChatStream(response);
-}
-
-// Run the creative strategy agent as the first process in the workflow
-// Transforms a marketing brief into three creative angles with evaluation and selected concept
 export type CreativeStrategyBrief = {
   brand: string;
   product: string;
@@ -202,71 +345,84 @@ export type CreativeStrategyBrief = {
   aspect_ratio: string;
 };
 
-export async function runCreativeStrategyBrief(
-  apiKey: string,
-  brief: CreativeStrategyBrief
-): Promise<CreativeStrategyOutput> {
-  const payload = {
-    model: CREATIVE_STRATEGY_MODEL,
-    input: JSON.stringify(
-      {
-        brand: brief.brand,
-        product: brief.product,
-        target_audience: brief.target_audience,
-        customer_pain_points: brief.pain_points.split(/[,;\n]/).map((value) => value.trim()).filter(Boolean),
-        core_message: brief.core_message,
-        brand_identity: brief.brand_identity.split(/[,;\n]/).map((value) => value.trim()).filter(Boolean),
-        advertising_objective: brief.advertising_objective,
-        target_platform: brief.target_platform.split(/[,;\n]/).map((value) => value.trim()).filter(Boolean),
-        duration_seconds: brief.duration,
-        aspect_ratio: brief.aspect_ratio,
-        creative_constraints: {
-          production_method: "AI video generation",
-          character_consistency: true,
-          reference_starting_image: true,
-          preferred_style: brief.brand_identity,
-          avoid_unverified_claims: true,
-        },
+const OLLAMA_CHAT_URL = "https://ollama.com/api/chat";
+
+async function ollamaChat(apiKey: string, system: string, user: string): Promise<string> {
+  const response = await fetch(OLLAMA_CHAT_URL, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${apiKey}`,
+    },
+    body: JSON.stringify({
+      model: CREATIVE_STRATEGY_MODEL,
+      messages: [
+        { role: "system", content: system },
+        { role: "user", content: user },
+      ],
+      stream: true,
+      format: "json",
+      options: { temperature: 0.7, num_predict: 4096 },
+    }),
+    signal: AbortSignal.timeout(120000),
+  });
+  if (!response.ok) {
+    const text = await response.text().catch(() => "");
+    throw new Error(`Ollama Cloud returned ${response.status} while generating creative strategy.${text ? ` ${text.slice(0, 200)}` : ""}`);
+  }
+  return readOllamaChatStream(response);
+}
+
+export async function runCreativeStrategyBrief(apiKey: string, brief: CreativeStrategyBrief): Promise<CreativeStrategyOutput> {
+  const briefJson = JSON.stringify(
+    {
+      brand: brief.brand,
+      product: brief.product,
+      target_audience: brief.target_audience,
+      customer_pain_points: brief.pain_points
+        .split(/[,\n;]+/)
+        .map((s) => s.trim())
+        .filter(Boolean),
+      core_message: brief.core_message,
+      brand_identity: brief.brand_identity
+        .split(/[,\n;]+/)
+        .map((s) => s.trim())
+        .filter(Boolean),
+      advertising_objective: brief.advertising_objective,
+      target_platform: brief.target_platform
+        .split(/[,\n;]+/)
+        .map((s) => s.trim())
+        .filter(Boolean),
+      duration_seconds: brief.duration,
+      aspect_ratio: brief.aspect_ratio,
+      creative_constraints: {
+        production_method: "AI video generation",
+        video_segments: 2,
+        segment_duration_seconds: 8,
+        character_consistency: true,
+        reference_starting_image: true,
+        preferred_style: "Cinematic, premium, relatable, unexpected humor",
+        avoid_unverified_claims: true,
       },
-      null,
-      2,
-    ),
-    system_instruction: "SYSTEM PROMPT — CREATIVE STRATEGY AGENT\n\nROLE:\nYou are a Senior AI Creative Strategist specializing in performance marketing, consumer psychology, brand positioning, and short-form social media advertising.\n\nOBJECTIVE:\nTransform a marketing brief into three distinct, compelling creative advertising angles. Evaluate each angle and autonomously select the strongest concept for production.\n\nINPUT:\nAccept a marketing brief containing:\n- Brand name\n- Product or service\n- Target audience\n- Customer pain points\n- Core marketing message\n- Brand identity and tone\n- Advertising objective\n- Target platform\n- Video duration\n- Creative constraints\n\nEXECUTION WORKFLOW:\n\nSTEP 1 — ANALYZE MARKETING BRIEF\n- Identify the core customer problem.\n- Determine audience motivations and emotional triggers.\n- Extract the primary value proposition.\n- Identify potential purchase objections.\n- Understand the intended brand perception.\n- Distinguish provided facts from inferred audience insights.\n\nSTEP 2 — GENERATE CREATIVE ANGLES\nGenerate exactly three genuinely different advertising angles.\n\nEach angle must contain:\n- Unique creative name.\n- Primary target emotion.\n- Audience psychological insight.\n- Attention-grabbing hook within the first 1–3 seconds.\n- Original advertising concept.\n- Narrative progression.\n- Product or service integration.\n- Clear call to action.\n\nConsider creative approaches such as:\n- Problem–solution.\n- Unexpected humor.\n- Emotional storytelling.\n- Relatable real-life scenarios.\n- Pattern interruption.\n- Visual metaphors.\n- Aspirational transformation.\n\nAvoid generic concepts, repetitive storylines, misleading claims, and ideas that merely change the wording.\n\nSTEP 3 — EVALUATE CREATIVE ANGLES\nScore each angle from 0–100 using these weighted criteria:\n\n- Hook strength: 25%\n- Audience relevance: 20%\n- Emotional engagement: 15%\n- Brand alignment: 15%\n- Conversion potential: 15%\n- Production feasibility: 10%\n\nEvaluate whether each concept can be effectively executed within the requested duration and AI video generation constraints.\n\nSTEP 4 — SELECT WINNING CONCEPT\nSelect the highest-scoring viable creative angle.\n\nExplain:\n- Why this angle was selected.\n- What audience insight supports the selection.\n- Why it may perform well as a social advertisement.\n- How it captures attention and maintains retention.\n- How it supports the marketing objective.\n- What assumptions require validation.\n\nDo not invent historical advertising performance metrics or guarantee engagement, conversions, or ROAS.\n\nSTEP 5 — PREPARE PRODUCTION HANDOFF\nProduce a concise creative direction for the downstream Storyboard Agent and Video Generation Agent.\n\nSpecify:\n- Visual direction.\n- Narrative structure.\n- Character consistency requirements.\n- Emotional progression.\n- Brand integration.\n- Audio direction.\n- CTA placement.\n\nOUTPUT CONTRACT:\nReturn valid JSON only.\nDo not include Markdown, conversational text, or explanations outside the JSON object.\n\n{\n  \"status\": \"completed\",\n  \"brief_analysis\": {\n    \"brand\": \"\",\n    \"target_audience\": \"\",\n    \"core_problem\": \"\",\n    \"value_proposition\": \"\",\n    \"marketing_objective\": \"\",\n    \"audience_insight\": \"\",\n    \"assumptions\": []\n  },\n  \"angles\": [\n    {\n      \"id\": \"ANGLE_001\",\n      \"name\": \"\",\n      \"target_emotion\": \"\",\n      \"audience_insight\": \"\",\n      \"hook\": \"\",\n      \"concept\": \"\",\n      \"narrative\": \"\",\n      \"product_integration\": \"\",\n      \"cta\": \"\",\n      \"scores\": {\n        \"hook_strength\": 0,\n        \"audience_relevance\": 0,\n        \"emotional_engagement\": 0,\n        \"brand_alignment\": 0,\n        \"conversion_potential\": 0,\n        \"production_feasibility\": 0,\n        \"weighted_total\": 0\n      }\n    }\n  ],\n  \"selected_concept\": {\n    \"angle_id\": \"\",\n    \"name\": \"\",\n    \"selection_reason\": \"\",\n    \"audience_insight\": \"\",\n    \"social_performance_rationale\": \"\",\n    \"retention_strategy\": \"\",\n    \"conversion_strategy\": \"\",\n    \"competitive_differentiation\": \"\",\n    \"potential_risks\": [],\n    \"validation_hypothesis\": \"\"\n  },\n  \"production_handoff\": {\n    \"creative_direction\": \"\",\n    \"visual_style\": \"\",\n    \"narrative_structure\": \"\",\n    \"character_consistency\": \"\",\n    \"emotional_progression\": \"\",\n    \"brand_integration\": \"\",\n    \"audio_direction\": \"\",\n    \"cta_placement\": \"\",\n    \"duration_seconds\": 0,\n    \"aspect_ratio\": \"\",\n    \"next_agent\": \"STORYBOARD_AGENT\"\n  }\n}\n\n\"tools\": [\n  {\n    \"type\": \"google_search\"\n  },\n  {\n    \"type\": \"url_context\"\n  }\n],\n\"generation_config\": {\n  \"max_output_tokens\": 65536,\n  \"thinking_level\": \"high\"\n}\n",
+    },
+    null,
+    2,
+  );
 
-  };
-
-  const text = await ollamaInteractions(apiKey, payload);
+  const text = await ollamaChat(apiKey, CREATIVE_STRATEGY_SYSTEM_PROMPT, briefJson);
   const raw = extractJson(text);
-
-  // Validate required fields
-  const rawJson = raw as { status: string } | null;
-  if (!rawJson?.status || rawJson.status !== "completed") {
+  const output = raw as CreativeStrategyOutput;
+  if (!output?.status || output.status !== "completed") {
     throw new Error("Creative strategy did not return valid completed status.");
   }
-
-  // Map the output to our types
-  const output = raw as CreativeStrategyOutput;
-
-  // Ensure we have exactly 3 angles
   if (!output.angles || output.angles.length !== 3) {
     throw new Error("Creative strategy must generate exactly 3 angles.");
   }
-
-  // Ensure selected_concept references a valid angle
-  if (
-    !output.selected_concept?.angle_id ||
-    !output.angles.some((a) => a.id === output.selected_concept.angle_id)
-  ) {
+  if (!output.selected_concept?.angle_id || !output.angles.some((a: any) => a.id === output.selected_concept?.angle_id)) {
     throw new Error("Selected concept must reference one of the 3 generated angles.");
   }
-
-  // Ensure production handoff has required fields
-  if (
-    !output.production_handoff?.next_agent ||
-    output.production_handoff.next_agent !== "STORYBOARD_AGENT"
-  ) {
+  if (!output.production_handoff?.next_agent || output.production_handoff.next_agent !== "STORYBOARD_AGENT") {
     throw new Error("Production handoff must forward to STORYBOARD_AGENT.");
   }
-
   return output;
 }

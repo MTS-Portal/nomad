@@ -184,7 +184,7 @@ export async function uploadGeneratedImage(uid: string, id: string, file: Blob, 
   return getDownloadURL(stored);
 }
 
-export async function saveIntegration(uid: string, name: "xai" | "gemini" | "ollama" | "higgsfield" | "cartesia" | "minimax" | "luma" | "genmagic", apiKey: string) {
+export async function saveIntegration(uid: string, name: "xai" | "ollama" | "higgsfield" | "cartesia" | "minimax" | "luma" | "genmagic", apiKey: string) {
   const db = firebaseDatabase();
   if (!db) return;
   await set(ref(db, `users/${uid}/integrations/${name}`), {
@@ -193,7 +193,7 @@ export async function saveIntegration(uid: string, name: "xai" | "gemini" | "oll
   });
 }
 
-export async function clearIntegration(uid: string, name: "xai" | "gemini" | "ollama" | "higgsfield" | "cartesia" | "minimax" | "luma" | "genmagic") {
+export async function clearIntegration(uid: string, name: "xai" | "ollama" | "higgsfield" | "cartesia" | "minimax" | "luma" | "genmagic") {
   const db = firebaseDatabase();
   if (!db) return;
   await remove(ref(db, `users/${uid}/integrations/${name}`));
