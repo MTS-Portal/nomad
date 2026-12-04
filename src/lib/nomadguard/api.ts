@@ -6,6 +6,7 @@ import { ProviderError } from "./video-provider";
 import { DashScopeProvider } from "./providers/dashscope.ts";
 import { GenMagicProvider } from "./providers/genmagic.ts";
 import { CREATIVE_STRATEGY_MODEL } from "./models";
+import { readOllamaChatStream } from "./ollama";
 
 const IMAGE_MODEL = "grok-imagine-image-2.0";
 const VIDEO_MODEL = "grok-imagine-video-1.5";
@@ -178,7 +179,8 @@ async function savedOrBuiltIn(cookieName: string, envName: string) {
 const OLLAMA_BASE = "https://ollama.com/api";
 
 async function ollamaCredential(): Promise<string | null> {
-  const key = (await savedOrBuiltIn(OLLAMA_COOKIE, "OLLAMA_API_KEY")).trim();
+  const { getCookie } = await cookieStore();
+  const key = getCookie(OLLAMA_COOKIE)?.trim() || process.env.OLLAMA_API_KEY?.trim() || "";
   return key || null;
 }
 
@@ -260,11 +262,12 @@ function secretCookie(maxAge: number) {
 }
 
 export const getStudioStatus = createServerFn({ method: "GET" }).handler(async () => {
-  const ollamaConfigured = Boolean(await savedOrBuiltIn(OLLAMA_COOKIE, "OLLAMA_API_KEY"));
+  const ollamaConfigured = Boolean(await ollamaCredential());
   const higgsfieldConfigured = Boolean(await savedOrBuiltIn(HIGGSFIELD_COOKIE, "HF_API_KEY"));
   const cartesiaConfigured = Boolean(await savedOrBuiltIn(CARTESIA_COOKIE, "CARTESIA_API_KEY"));
   const { getCookie } = await cookieStore();
   const xaiSaved = Boolean(getCookie(XAI_COOKIE)?.trim());
+  const ollamaSaved = Boolean(getCookie(OLLAMA_COOKIE)?.trim());
   const xaiConfigured = Boolean(await grokKey());
   const dashscopeConfigured = await dashscopeKey().then(Boolean).catch(() => false);
   const minimaxConfigured = Boolean(savedOrBuiltIn(MINIMAX_COOKIE, "MINIMAX_API_KEY"));
@@ -277,7 +280,8 @@ export const getStudioStatus = createServerFn({ method: "GET" }).handler(async (
     minimaxConfigured,
     lumaConfigured,
     genmagicConfigured,
-    geminiConfigured,
+    ollamaConfigured,
+    ollamaSaved,
     higgsfieldConfigured,
     cartesiaConfigured,
     providers: {
@@ -286,10 +290,10 @@ export const getStudioStatus = createServerFn({ method: "GET" }).handler(async (
         configured: xaiConfigured,
         capabilities: ["text", "vision", "image", "video", "tts"],
       },
-      gemini: {
-        label: "Gemini",
-        configured: geminiConfigured,
-        capabilities: geminiConfigured ? ["text", "vision", "image", "video", "tts"] : [],
+      ollama: {
+        label: "Ollama Cloud",
+        configured: ollamaConfigured,
+        capabilities: ollamaConfigured ? ["text", "vision"] : [],
       },
       higgsfield: {
         label: "Higgsfield",
@@ -326,6 +330,25 @@ export const saveXaiKey = createServerFn({ method: "POST" })
 export const clearXaiKey = createServerFn({ method: "POST" }).handler(async () => {
   const { setCookie } = await cookieStore();
   setCookie(XAI_COOKIE, "", secretCookie(0));
+  return { ok: true as const };
+});
+
+export const saveOllamaKey = createServerFn({ method: "POST" })
+  .validator((input: { apiKey: string }) => {
+    const apiKey = input.apiKey?.trim() ?? "";
+    if (apiKey.length < 8 || apiKey.length > 500) throw new Error("Paste a valid Ollama Cloud API key.");
+    if (/\s/.test(apiKey)) throw new Error("The Ollama Cloud key should be one line, without spaces.");
+    return { apiKey };
+  })
+  .handler(async ({ data }) => {
+    const { setCookie } = await cookieStore();
+    setCookie(OLLAMA_COOKIE, data.apiKey, secretCookie(60 * 60 * 24 * 30));
+    return { ok: true as const };
+  });
+
+export const clearOllamaKey = createServerFn({ method: "POST" }).handler(async () => {
+  const { setCookie } = await cookieStore();
+  setCookie(OLLAMA_COOKIE, "", secretCookie(0));
   return { ok: true as const };
 });
 
@@ -522,23 +545,29 @@ Rules:
 - videoPrompts: EXACTLY TWO Grok Imagine video (grok-imagine-video-1.5) prompts. Each = one continuous 8-second beat, same character, shot from the reference starting image, no cuts inside a clip. Second clip continues from the first. Together they form a 16-second advertising creative.
 - Keep each prompt concrete and shootable. Planning must be fast.`;
 
-async function completeJsonGemini(system: string, user: string): Promise<{ ok: true; text: string; model: string } | { ok: false; error: string }> {
-  const apiKey = await geminiCredential();
-  if (!apiKey) return { ok: false, error: "Gemini is not configured." };
-  // Prefer fast Gemini; fall back handled by caller.
-  const model = CREATIVE_STRATEGY_MODEL;
+async function completeJsonOllama(system: string, user: string): Promise<{ ok: true; text: string; model: string } | { ok: false; error: string }> {
+  const apiKey = await ollamaCredential();
+  if (!apiKey) return { ok: false, error: "Ollama Cloud is not configured. Save an Ollama Cloud key in Settings." };
   try {
-    const response = await fetch(`${GEMINI_BASE}/models/${model}:generateContent`, {
+    const response = await fetch(`${OLLAMA_BASE}/chat`, {
       method: "POST",
-      headers: { "x-goog-api-key": apiKey, "Content-Type": "application/json" },
-      body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: [{ role: "user", parts: [{ text: user }] }], generationConfig: { temperature: 0.4, responseMimeType: "application/json" } }),
-      signal: AbortSignal.timeout(30000),
+      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: CREATIVE_STRATEGY_MODEL,
+        messages: [{ role: "system", content: system }, { role: "user", content: user }],
+        stream: true,
+        format: "json",
+        options: { temperature: 0.7, num_predict: 4096 },
+      }),
+      signal: AbortSignal.timeout(90000),
     });
-    const text = await response.text(); let data: any = null; try { data = text ? JSON.parse(text) : null; } catch { data = null; }
-    if (!response.ok) return { ok: false, error: (data?.error?.message || `Gemini returned ${response.status}`).toString().slice(0, 400) };
-    const out = data?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text ?? "").join("") ?? "";
-    return { ok: true, text: out, model };
-  } catch (e) { return { ok: false, error: e instanceof Error ? e.message : "Gemini planning error." }; }
+    if (!response.ok) {
+      return { ok: false, error: `Ollama Cloud returned ${response.status}.` };
+    }
+    return { ok: true, text: await readOllamaChatStream(response), model: CREATIVE_STRATEGY_MODEL };
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : "Ollama Cloud planning error." };
+  }
 }
 
 export const runCreativeStrategy = createServerFn({ method: "POST" })
@@ -563,26 +592,26 @@ export const runCreativeStrategy = createServerFn({ method: "POST" })
     };
   })
   .handler(async ({ data }) => {
-    const apiKey = await geminiCredential();
-    if (!apiKey) throw new Error(`Save a Gemini API key in Settings to use ${CREATIVE_STRATEGY_MODEL} for creative strategies.`);
+    const apiKey = await ollamaCredential();
+    if (!apiKey) throw new Error(`Save an Ollama Cloud API key in Settings to use ${CREATIVE_STRATEGY_MODEL} for creative strategies.`);
     return runCreativeStrategyBrief(apiKey, data);
   });
 
 export const planVideoCreative = createServerFn({ method: "POST" })
-  .validator((input: { brief: string; aspectRatio?: string; planner?: "gemini" | "grok" | "auto" }) => {
+  .validator((input: { brief: string; aspectRatio?: string; planner?: "ollama" | "grok" | "auto" }) => {
     const brief = input.brief?.trim() ?? ""; if (brief.length < 4) throw new Error("Give a short brief.");
     const aspectRatio = ["9:16", "16:9", "1:1"].includes(input.aspectRatio ?? "") ? input.aspectRatio! : "9:16";
-    const planner = input.planner === "gemini" || input.planner === "grok" ? input.planner : "auto";
+    const planner = input.planner === "ollama" || input.planner === "grok" ? input.planner : "auto";
     return { brief: brief.slice(0, 4000), aspectRatio, planner };
   })
   .handler(async ({ data }) => {
     const user = `Brief: ${data.brief}\nAspect ratio: ${data.aspectRatio}.`;
-    // Fast planning: Gemini if chosen/available, else Grok; then fall back.
+    // Fast planning: Ollama Cloud if chosen/available, else Grok; then fall back.
     let raw = ""; let plannerUsed = "";
-    const wantGemini = data.planner !== "grok";
-    if (wantGemini) {
-      const g = await completeJsonGemini(VIDEO_CREATIVE_SYSTEM, user);
-      if (g.ok) { raw = g.text; plannerUsed = g.model; }
+    const wantOllama = data.planner !== "grok";
+    if (wantOllama) {
+      const ollama = await completeJsonOllama(VIDEO_CREATIVE_SYSTEM, user);
+      if (ollama.ok) { raw = ollama.text; plannerUsed = ollama.model; }
     }
     if (!raw) {
       const r = await completeJson(`${VIDEO_CREATIVE_SYSTEM}\n${user}`);
@@ -658,7 +687,7 @@ export const mergeVideos = createServerFn({ method: "POST" })
 
 // Orchestrated 16s flow. NOT a fully verified pipeline; each step honest. Server-side Firebase persistence NOT included.
 export const generate16sCreative = createServerFn({ method: "POST" })
-  .validator((input: { brief: string; aspectRatio?: string; planner?: "gemini" | "grok" | "auto" }) => input)
+  .validator((input: { brief: string; aspectRatio?: string; planner?: "ollama" | "grok" | "auto" }) => input)
   .handler(async ({ data }) => {
     // (Authentication + server-side Firebase ID-token verification NOT implemented here — see P0.)
     return { ok: false as const, error: "Use planVideoCreative -> generateStill -> startImagineVideo(x2 grok-imagine-video-1.5, 8s) -> mergeVideos step-by-step; orchestrated generate16sCreative is not a verified single-shot pipeline. Not faking 16s output.", status: 501, plan: "call planVideoCreative first" };
@@ -679,14 +708,14 @@ export const planAdvertisement = createServerFn({ method: "POST" })
       const plan = normalizePlan(localPlan(data.brief, data.duration, data.aspectRatio));
       return { ok: true as const, ...plan, model: "local-heuristic", notice: `${LOCAL_PLAN_NOTE} (${reason.slice(0, 200)})` };
     };
-    const first = await completeJsonGemini(PLAN_INSTRUCTION, ask);
+    const first = await completeJsonOllama(PLAN_INSTRUCTION, ask);
     if (!first.ok) return fallback(first.error);
     const content = first.text;
     try {
       const plan = normalizePlan(JSON.parse(extractLoose(content)));
       return { ok: true as const, ...plan, model: first.model };
     } catch (error) {
-      const repair = await completeJsonGemini(
+      const repair = await completeJsonOllama(
         PLAN_INSTRUCTION,
         `${ask}\n\nThe previous response failed validation: ${planFailureMessage(error)}\nPrevious response:\n${content.slice(0, 4000)}\nReturn corrected JSON only.`,
       );

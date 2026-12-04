@@ -1,5 +1,6 @@
 import { strategySchema, storyboardSchema, type StoryboardInput, type StrategyInput } from "./schemas.ts";
 import { CREATIVE_STRATEGY_MODEL } from "./models.ts";
+import { readOllamaChatStream } from "./ollama.ts";
 
 export type Plan = { strategy: StrategyInput; storyboard: StoryboardInput };
 
@@ -150,21 +151,33 @@ export interface CreativeStrategyOutput {
 // Creative strategy agent using Ollama Cloud API
 const OLLAMA_BASE = "https://ollama.com/api/chat";
 
-async function ollamaInteractions(apiKey: string, payload: any): Promise<string> {
+async function ollamaInteractions(
+  apiKey: string,
+  payload: { model: string; input: string; system_instruction: string },
+): Promise<string> {
+  const systemPrompt = payload.system_instruction.replace(/\n\n"tools":\s*\[[\s\S]*$/, "");
   const response = await fetch(OLLAMA_BASE, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
       Authorization: `Bearer ${apiKey}`,
     },
-    body: JSON.stringify(payload),
+    body: JSON.stringify({
+      model: CREATIVE_STRATEGY_MODEL,
+      messages: [
+        { role: "system", content: systemPrompt },
+        { role: "user", content: payload.input },
+      ],
+      stream: true,
+      format: "json",
+      options: { temperature: 0.7, num_predict: 4096 },
+    }),
+    signal: AbortSignal.timeout(90000),
   });
   if (!response.ok) {
-    const errText = await response.text();
-    throw new Error(`Ollama API error: ${response.status} - ${errText}`);
+    throw new Error(`Ollama Cloud returned ${response.status} while generating creative strategy.`);
   }
-  const data = await response.json();
-  return data?.message?.content || "";
+  return readOllamaChatStream(response);
 }
 
 // Run the creative strategy agent as the first process in the workflow
@@ -187,7 +200,7 @@ export async function runCreativeStrategyBrief(
   brief: CreativeStrategyBrief
 ): Promise<CreativeStrategyOutput> {
   const payload = {
-    model: `models/${CREATIVE_STRATEGY_MODEL}`,
+    model: CREATIVE_STRATEGY_MODEL,
     input: [
       `Brand: ${brief.brand}`,
       `Product or service: ${brief.product}`,

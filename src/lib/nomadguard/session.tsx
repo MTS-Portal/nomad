@@ -14,7 +14,7 @@ import {
   signOutAccount,
   signUpWithEmail,
 } from "@/lib/firebase";
-import { saveCartesiaKey, saveGeminiKey, saveHiggsfieldKey, saveXaiKey } from "@/lib/nomadguard/api";
+import { saveCartesiaKey, saveGeminiKey, saveHiggsfieldKey, saveOllamaKey, saveXaiKey } from "@/lib/nomadguard/api";
 import { useStudio, type StudioProject } from "@/lib/nomadguard/store";
 
 type AccountValue = {
@@ -55,6 +55,7 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
     void readIntegrations(user.uid).then((saved) => {
       if (cancelled || !saved) return;
       if (saved.xai?.apiKey) void saveXaiKey({ data: { apiKey: saved.xai.apiKey } });
+      if (saved.ollama?.apiKey) void saveOllamaKey({ data: { apiKey: saved.ollama.apiKey } });
       if (saved.gemini?.apiKey) void saveGeminiKey({ data: { apiKey: saved.gemini.apiKey } });
       if (saved.higgsfield?.apiKey) void saveHiggsfieldKey({ data: { apiKey: saved.higgsfield.apiKey } });
       if (saved.cartesia?.apiKey) void saveCartesiaKey({ data: { apiKey: saved.cartesia.apiKey } });
