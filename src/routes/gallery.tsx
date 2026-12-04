@@ -92,34 +92,34 @@ function GalleryPage() {
         </section>
 
         {activeVideo && (
-          <section className="mt-8 rounded-card border border-line bg-mist p-3 sm:p-4">
-            <div className="mb-2 flex items-center justify-between gap-2">
+          <section className="mt-6 rounded-card border border-line bg-mist p-3 transition-all duration-200 sm:mt-8 sm:p-4">
+            <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <p className="text-xs font-medium tracking-wide text-emerald">{activeVideo.note}</p>
-                <p className="font-medium">{activeVideo.title}</p>
+                <p className="font-medium text-ink">{activeVideo.title}</p>
               </div>
               <button
                 type="button"
                 onClick={() => setActiveVideoId(null)}
-                className="rounded-full border border-line px-3 py-1 text-sm text-muted hover:text-ink"
+                className="self-start rounded-full border border-line px-4 py-2 text-sm text-muted transition-colors hover:border-ink/20 hover:text-ink sm:self-auto"
               >
                 Close
               </button>
             </div>
-            <video key={activeVideo.id} src={activeVideo.src} controls playsInline className="mx-auto w-full max-w-3xl rounded-xl bg-black" />
+            <video key={activeVideo.id} src={activeVideo.src} controls playsInline className="mx-auto w-full max-w-4xl rounded-xl bg-black" />
           </section>
         )}
 
         <h2 className="mt-8 text-lg font-medium text-ink">Completed examples</h2>
-        <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {COMPLETED_EXAMPLES.map((example) => (
             <button
               key={example.id}
               type="button"
               onClick={() => setActiveVideoId(example.id)}
-              className={`overflow-hidden rounded-card border bg-mist text-left ${activeVideoId === example.id ? "border-emerald" : "border-line"}`}
+              className={`group overflow-hidden rounded-card border bg-mist text-left transition-all duration-200 hover:shadow-md active:scale-[0.99] ${activeVideoId === example.id ? "border-emerald ring-1 ring-emerald/30" : "border-line hover:border-emerald/40"}`}
             >
-              <video src={example.src} muted playsInline preload="metadata" className="gallery-still" />
+              <video src={example.src} muted playsInline preload="metadata" className="gallery-still transition-transform duration-200 group-hover:scale-[1.02]" />
               <span className="block px-4 py-3">
                 <span className="block text-xs font-medium tracking-wide text-emerald">{example.note}</span>
                 <span className="font-medium">{example.title}</span>
@@ -129,23 +129,23 @@ function GalleryPage() {
         </div>
 
         <h2 className="mt-10 text-lg font-medium text-ink">Your films & demos</h2>
-        <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {SAMPLES.map((sample) => (
             <button
               key={sample.id}
               type="button"
               onClick={() => setActiveId(sample.id)}
-              className={`overflow-hidden rounded-card border bg-mist text-left ${activeId === sample.id ? "border-emerald" : "border-line"}`}
+              className={`group overflow-hidden rounded-card border bg-mist text-left transition-all duration-200 hover:shadow-md active:scale-[0.99] ${activeId === sample.id ? "border-emerald ring-1 ring-emerald/30" : "border-line hover:border-emerald/40"}`}
             >
-              <img src={sample.poster} alt="" loading="lazy" className="gallery-still" />
+              <img src={sample.poster} alt="" loading="lazy" className="gallery-still transition-transform duration-200 group-hover:scale-[1.02]" />
               <span className="block px-4 py-3">
                 <span className="block text-xs font-medium tracking-wide text-emerald">{sample.note}</span>
                 <span className="font-medium">{sample.title}</span>
               </span>
             </button>
           ))}
-          <Link to="/studio/$projectId" params={{ projectId: DEMO_ID }} className="overflow-hidden rounded-card border border-line bg-mist">
-            <img src="/demo/thumbnail.jpg" alt="NomadGuard advertisement end card" loading="lazy" className="gallery-still" />
+          <Link to="/studio/$projectId" params={{ projectId: DEMO_ID }} className="group overflow-hidden rounded-card border border-line bg-mist transition-all duration-200 hover:border-emerald/40 hover:shadow-md active:scale-[0.99]">
+            <img src="/demo/thumbnail.jpg" alt="NomadGuard advertisement end card" loading="lazy" className="gallery-still transition-transform duration-200 group-hover:scale-[1.02]" />
             <span className="block px-4 py-3">
               <span className="block text-xs font-medium tracking-wide text-emerald">Demo</span>
               <span className="font-medium">Travel with confidence</span>
@@ -153,8 +153,8 @@ function GalleryPage() {
           </Link>
           {ready &&
             films.map((project) => (
-              <Link key={project.id} to="/studio/$projectId" params={{ projectId: project.id }} className="overflow-hidden rounded-card border border-line bg-mist">
-                <video src={project.videoUrl ?? undefined} muted playsInline preload="metadata" className="gallery-still" />
+              <Link key={project.id} to="/studio/$projectId" params={{ projectId: project.id }} className="group overflow-hidden rounded-card border border-line bg-mist transition-all duration-200 hover:border-emerald/40 hover:shadow-md active:scale-[0.99]">
+                <video src={project.videoUrl ?? undefined} muted playsInline preload="metadata" className="gallery-still transition-transform duration-200 group-hover:scale-[1.02]" />
                 <span className="block px-4 py-3 font-medium">{project.name}</span>
               </Link>
             ))}
