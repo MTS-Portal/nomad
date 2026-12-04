@@ -297,6 +297,15 @@ export function StudioView({ model }: { model: StudioModel }) {
             <div className="skeleton h-28" />
           </div>
         )}
+        {!
+          model.strategy
+          && model.status !== "generating"
+        && (
+          <div className="rounded-card border border-warning bg-mist p-4 text-sm mb-4">
+            <p className="font-medium text-warning">Creative strategies require an Ollama Cloud API key</p>
+            <p className="text-muted">Add your Ollama API key in Settings → Keys to generate creative angles. The key is stored securely in your browser cookie.</p>
+          </div>
+        )}
         {error && (
           <p className="rounded-card border border-danger/30 bg-mist px-4 py-3 text-sm text-danger" role="alert">
             {error}
