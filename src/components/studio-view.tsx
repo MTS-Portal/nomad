@@ -11,9 +11,9 @@ import {
   Sparkles,
 } from "lucide-react";
 import { buildProcessSteps, ProcessRail } from "@/components/process-rail";
-import { generateStill, previewNarration, startImagineVideo, pollImagineVideo, listVideoModels, AUTO_VIDEO_MODEL } from "@/lib/nomadguard/api";
+import { generateStill, previewNarration, startImagineVideo, pollImagineVideo, listVideoModels, runCreativeStrategy, AUTO_VIDEO_MODEL } from "@/lib/nomadguard/api";
 import type { VideoModel, VideoProviderId } from "@/lib/nomadguard/api";
-import { composeCommercialVideoPrompt, craftStillPrompt, runCreativeStrategyBrief } from "@/lib/nomadguard/strategy";
+import { composeCommercialVideoPrompt, craftStillPrompt } from "@/lib/nomadguard/strategy";
 import type { CreativeQa, QaReport, Storyboard, Strategy } from "@/lib/nomadguard/types";
 import type { CreativeStrategyOutput, ProductionHandoff } from "@/lib/nomadguard/strategy";
 
@@ -180,7 +180,7 @@ export function StudioView({ model }: { model: StudioModel }) {
     setCreativeStrategy(null);
     model.onStatus?.("generating", null, null);
     try {
-      const output = await runCreativeStrategyBrief(videoModel as string, brief);
+      const output = await runCreativeStrategy({ data: brief });
       setCreativeStrategy(output);
       // Automatically select the first angle and proceed to storyboard
       setSelected(output.selected_concept.angle_id);

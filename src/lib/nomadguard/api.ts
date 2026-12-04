@@ -541,6 +541,33 @@ async function completeJsonGemini(system: string, user: string): Promise<{ ok: t
   } catch (e) { return { ok: false, error: e instanceof Error ? e.message : "Gemini planning error." }; }
 }
 
+export const runCreativeStrategy = createServerFn({ method: "POST" })
+  .validator((input: CreativeStrategyBrief) => {
+    const requiredText = (value: string, label: string, maxLength: number) => {
+      const text = value?.trim() ?? "";
+      if (!text) throw new Error(`${label} is required.`);
+      return text.slice(0, maxLength);
+    };
+    const aspectRatio = ["9:16", "16:9", "1:1"].includes(input.aspect_ratio) ? input.aspect_ratio : "9:16";
+    return {
+      brand: requiredText(input.brand, "Brand", 120),
+      product: requiredText(input.product, "Product", 240),
+      target_audience: requiredText(input.target_audience, "Target audience", 500),
+      pain_points: requiredText(input.pain_points, "Pain points", 500),
+      core_message: requiredText(input.core_message, "Core message", 500),
+      brand_identity: requiredText(input.brand_identity, "Brand identity", 300),
+      advertising_objective: requiredText(input.advertising_objective, "Advertising objective", 300),
+      target_platform: requiredText(input.target_platform, "Target platform", 120),
+      duration: [6, 10, 12, 15].includes(input.duration) ? input.duration : 12,
+      aspect_ratio: aspectRatio,
+    };
+  })
+  .handler(async ({ data }) => {
+    const apiKey = await geminiCredential();
+    if (!apiKey) throw new Error(`Save a Gemini API key in Settings to use ${CREATIVE_STRATEGY_MODEL} for creative strategies.`);
+    return runCreativeStrategyBrief(apiKey, data);
+  });
+
 export const planVideoCreative = createServerFn({ method: "POST" })
   .validator((input: { brief: string; aspectRatio?: string; planner?: "gemini" | "grok" | "auto" }) => {
     const brief = input.brief?.trim() ?? ""; if (brief.length < 4) throw new Error("Give a short brief.");
@@ -652,20 +679,21 @@ export const planAdvertisement = createServerFn({ method: "POST" })
       const plan = normalizePlan(localPlan(data.brief, data.duration, data.aspectRatio));
       return { ok: true as const, ...plan, model: "local-heuristic", notice: `${LOCAL_PLAN_NOTE} (${reason.slice(0, 200)})` };
     };
-    const first = await completeJson(ask);
+    const first = await completeJsonGemini(PLAN_INSTRUCTION, ask);
     if (!first.ok) return fallback(first.error);
-    const content = first.data.choices?.[0]?.message?.content ?? "";
+    const content = first.text;
     try {
       const plan = normalizePlan(JSON.parse(extractLoose(content)));
-      return { ok: true as const, ...plan, model: "grok-4.5" };
+      return { ok: true as const, ...plan, model: first.model };
     } catch (error) {
-      const repair = await completeJson(
+      const repair = await completeJsonGemini(
+        PLAN_INSTRUCTION,
         `${ask}\n\nThe previous response failed validation: ${planFailureMessage(error)}\nPrevious response:\n${content.slice(0, 4000)}\nReturn corrected JSON only.`,
       );
       if (!repair.ok) return fallback(repair.error);
       try {
-        const plan = normalizePlan(JSON.parse(extractLoose(repair.data.choices?.[0]?.message?.content ?? "")));
-        return { ok: true as const, ...plan, model: "grok-4.5", repaired: true };
+        const plan = normalizePlan(JSON.parse(extractLoose(repair.text)));
+        return { ok: true as const, ...plan, model: repair.model, repaired: true };
       } catch (repairError) {
         return fallback(planFailureMessage(repairError));
       }
