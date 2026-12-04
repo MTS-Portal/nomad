@@ -42,6 +42,7 @@ export type StudioModel = {
   onVideo?: (url: string, providerJobId: string) => void;
   onStatus?: (status: StudioModel["status"], error?: string | null, providerJobId?: string | null) => void;
   onStrategyCompleted?: (handoff: ProductionHandoff) => void;
+};
 function Agent({ id, children }: { id: keyof typeof AGENTS; children: React.ReactNode }) {
   const agent = AGENTS[id];
   const Icon = agent.icon;
@@ -437,20 +438,11 @@ export function StudioView({ model }: { model: StudioModel }) {
                 <option value={AUTO_VIDEO_MODEL}>
                   Auto — active + available{activeProvider ? ` (${activeProvider})` : ""}
                 </option>
-                {(["grok", "gemini", "higgsfield", "minimax", "wan", "dashscope", "luma", "genmagic"] as VideoProviderId[]).map((provider) => {
-                  const items = videoModels.filter((m) => m.provider === provider);
-                  if (items.length === 0) return null;
-                  const providerLabel = provider === "grok" ? "Grok" : provider === "gemini" ? "Gemini / Veo" : provider === "higgsfield" ? "Higgsfield" : provider === "minimax" ? "MiniMax" : provider === "wan" ? "Wan" : provider === "dashscope" ? "DashScope / QwenCloud (free-first)" : provider === "luma" ? "Luma" : "GenMagic";
-                  return (
-                    <optgroup key={provider} label={providerLabel}>
-                      {items.map((m) => (
-                        <option key={m.id} value={m.id} disabled={!m.configured} title={m.note}>
-                          {m.label}{m.configured ? "" : " — not configured"}
-                        </option>
-                      ))}
-                    </optgroup>
-                  );
-                })}
+                {VIDEO_CHOICES.map((m) => (
+                  <option key={m.id} value={m.id} disabled={!m.configured} title={m.note}>
+                    {m.label}{m.configured ? "" : " — not configured"}
+                  </option>
+                ))}
               </select>
             </label>
             {confirmVideo ? (
