@@ -269,28 +269,25 @@ function secretCookie(maxAge: number) {
 }
 
 export const getStudioStatus = createServerFn({ method: "GET" }).handler(async () => {
-  const geminiConfigured = Boolean(await geminiCredential());
-  const ollamaConfigured = Boolean(await ollamaCredential());
+  const ollamaConfigured = await ollamaCredential().then(Boolean).catch(() => false);
+  const ollamaSaved = await savedOrBuiltIn(OLLAMA_COOKIE, "OLLAMA_API_KEY").then((v) => Boolean(v.trim())).catch(() => false);
   const higgsfieldConfigured = Boolean(await savedOrBuiltIn(HIGGSFIELD_COOKIE, "HF_API_KEY"));
   const cartesiaConfigured = Boolean(await savedOrBuiltIn(CARTESIA_COOKIE, "CARTESIA_API_KEY"));
-  const { getCookie } = await cookieStore();
-  const xaiSaved = Boolean(getCookie(XAI_COOKIE)?.trim());
-  const ollamaSaved = Boolean(getCookie(OLLAMA_COOKIE)?.trim());
+  const xaiSaved = Boolean((await savedOrBuiltIn(XAI_COOKIE, "XAI_API_KEY")).trim());
   const xaiConfigured = Boolean(await grokKey());
   const dashscopeConfigured = await dashscopeKey().then(Boolean).catch(() => false);
-  const minimaxConfigured = Boolean(savedOrBuiltIn(MINIMAX_COOKIE, "MINIMAX_API_KEY"));
-  const lumaConfigured = Boolean(savedOrBuiltIn(LUMA_COOKIE, "LUMA_API_KEY"));
-  const genmagicConfigured = Boolean(savedOrBuiltIn(GENMAGIC_COOKIE, "GENMAGIC_API_KEY"));
+  const minimaxConfigured = Boolean((await savedOrBuiltIn(MINIMAX_COOKIE, "MINIMAX_API_KEY")).trim());
+  const lumaConfigured = Boolean((await savedOrBuiltIn(LUMA_COOKIE, "LUMA_API_KEY")).trim());
+  const genmagicConfigured = Boolean((await savedOrBuiltIn(GENMAGIC_COOKIE, "GENMAGIC_API_KEY")).trim());
   return {
-    geminiConfigured,
-    xaiSaved,
     xaiConfigured,
+    xaiSaved,
+    ollamaConfigured,
+    ollamaSaved,
     dashscopeConfigured,
     minimaxConfigured,
     lumaConfigured,
     genmagicConfigured,
-    ollamaConfigured,
-    ollamaSaved,
     higgsfieldConfigured,
     cartesiaConfigured,
     providers: {
@@ -302,7 +299,7 @@ export const getStudioStatus = createServerFn({ method: "GET" }).handler(async (
       ollama: {
         label: "Ollama Cloud",
         configured: ollamaConfigured,
-        capabilities: ollamaConfigured ? ["text", "vision"] : [],
+        capabilities: ollamaConfigured ? ["text"] : [],
       },
       higgsfield: {
         label: "Higgsfield",
@@ -312,13 +309,13 @@ export const getStudioStatus = createServerFn({ method: "GET" }).handler(async (
       cartesia: {
         label: "Cartesia",
         configured: cartesiaConfigured,
-        capabilities: cartesiaConfigured ? ["tts"] : [],
+        capabilities: cartesiaConfigured ? ["voice"] : [],
       },
-      minimax: { label: "MiniMax", configured: await providerCredential(MINIMAX_COOKIE, "MINIMAX_API_KEY").then(Boolean).catch(() => false), capabilities: ["video"], integration: "key-only" },
-      wan: { label: "Wan", configured: await providerCredential(WAN_COOKIE, "WAN_API_KEY").then(Boolean).catch(() => false), capabilities: ["video"], integration: "key-only" },
-      dashscope: { label: "DashScope / QwenCloud", configured: await dashscopeKey().then(Boolean).catch(() => false), capabilities: ["video"], integration: "ready" },
-      luma: { label: "Luma", configured: await providerCredential(LUMA_COOKIE, "LUMA_API_KEY").then(Boolean).catch(() => false), capabilities: ["video"], integration: "key-only" },
-      genmagic: { label: "GenMagic", configured: await providerCredential(GENMAGIC_COOKIE, "GENMAGIC_API_KEY").then(Boolean).catch(() => false), capabilities: ["video"], integration: "ready" },
+      minimax: { label: "MiniMax", configured: minimaxConfigured, capabilities: ["video"], integration: "key-only" },
+      wan: { label: "Wan", configured: Boolean((await savedOrBuiltIn(WAN_COOKIE, "WAN_API_KEY")).trim()), capabilities: ["video"], integration: "key-only" },
+      dashscope: { label: "DashScope / QwenCloud", configured: dashscopeConfigured, capabilities: ["video"], integration: "ready" },
+      luma: { label: "Luma", configured: lumaConfigured, capabilities: ["video"], integration: "key-only" },
+      genmagic: { label: "GenMagic", configured: genmagicConfigured, capabilities: ["video"], integration: "ready" },
     },
   };
 });
@@ -409,12 +406,6 @@ export const saveDashscopeKey = createServerFn({ method: "POST" })
   .handler(async ({ data }) => { const { setCookie } = await cookieStore(); setCookie(DASHSCOPE_COOKIE, data.apiKey, secretCookie(60 * 60 * 24 * 30)); return { ok: true as const }; });
 export const clearDashscopeKey = createServerFn({ method: "POST" }).handler(async () => { const { setCookie } = await cookieStore(); setCookie(DASHSCOPE_COOKIE, "", secretCookie(0)); return { ok: true as const }; });
 
-export const clearGeminiKey = createServerFn({ method: "POST" }).handler(async () => {
-  const { setCookie } = await cookieStore();
-  setCookie(GEMINI_COOKIE, "", secretCookie(0));
-  return { ok: true as const };
-});
-
 export const saveHiggsfieldKey = createServerFn({ method: "POST" })
   .validator((input: { apiKey: string }) => {
     const apiKey = input.apiKey?.trim() ?? "";
@@ -479,7 +470,7 @@ export const listProviderModels = createServerFn({ method: "GET" })
   });
 
 
-// ---------- Fast 16s creative: 1 image prompt + 2x8s video prompts; Gemini OR Grok planning; Grok vidgen; merge. ----------
+// ---------- Fast 16s creative: Ollama Cloud (or Grok fallback) planning; Grok vidgen; merge. ----------
 
 const VIDEO_CREATIVE_SYSTEM = `You are a fast video-creative planner for NomadGuard, a fictional travel-confidence brand.
 Return JSON ONLY, no prose:

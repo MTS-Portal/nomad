@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { Shell } from "@/components/shell";
 import { clearIntegration, saveIntegration } from "@/lib/firebase";
-import { clearCartesiaKey, clearGeminiKey, clearHiggsfieldKey, clearOllamaKey, clearXaiKey, getStudioStatus, listProviderModels, listVoices, saveCartesiaKey, saveDashscopeKey, saveGeminiKey, saveHiggsfieldKey, saveMinimaxKey, saveLumaKey, saveGenmagicKey, saveOllamaKey, saveXaiKey, testHiggsfield, testXai } from "@/lib/nomadguard/api";
+import { clearCartesiaKey, clearHiggsfieldKey, clearOllamaKey, clearXaiKey, getStudioStatus, listProviderModels, listVoices, saveCartesiaKey, saveDashscopeKey, saveHiggsfieldKey, saveMinimaxKey, saveLumaKey, saveGenmagicKey, saveOllamaKey, saveXaiKey, testHiggsfield, testXai } from "@/lib/nomadguard/api";
 import { INTEGRATION_MODELS } from "@/lib/nomadguard/models";
 import { ExtraVideoKeys } from "@/components/extra-video-keys";
 import { useAccount } from "@/lib/nomadguard/session";
@@ -10,7 +10,7 @@ import { useAccount } from "@/lib/nomadguard/session";
 export const Route = createFileRoute("/settings")({ component: SettingsPage });
 
 type Status = Awaited<ReturnType<typeof getStudioStatus>>;
-type LiveModelProvider = "xai" | "gemini";
+type LiveModelProvider = "xai";
 type ModelProvider = keyof typeof INTEGRATION_MODELS;
 
 function SettingsPage() {
@@ -25,8 +25,6 @@ function SettingsPage() {
   const [voices, setVoices] = useState<{ id: string; name: string }[] | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [geminiKey, setGeminiKey] = useState("");
-  const [geminiNote, setGeminiNote] = useState<string | null>(null);
   const [higgsOpen, setHiggsOpen] = useState(false);
   const [higgsKey, setHiggsKey] = useState("");
   const [higgsNote, setHiggsNote] = useState<string | null>(null);
@@ -469,76 +467,6 @@ function SettingsPage() {
           </form>
           {genmagicNote && <p className="mt-3 text-sm">{genmagicNote}</p>}
         </section>
-
-        <section className="rounded-card border border-line bg-mist p-4">
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="font-medium">Gemini API</h2>
-            <span className={`text-sm ${status?.geminiConfigured ? "text-emerald" : "text-warn"}`}>
-              {status?.geminiConfigured ? "Key saved" : "Not configured"}
-            </span>
-          </div>
-          <p className="mt-2 text-sm text-muted">Paste the key from Google AI Studio. Signed-in keys are stored on your Firebase account and are not shown again.</p>
-          <ModelList models={providerModels.gemini} live={liveModelProviders.has("gemini")} canDiscover warning={modelWarnings.gemini} />
-          <form
-            className="mt-3 space-y-3"
-            onSubmit={(event) => {
-              event.preventDefault();
-              setBusy(true);
-              setGeminiNote(null);
-              void saveGeminiKey({ data: { apiKey: geminiKey } })
-                .then(async () => {
-                  if (user) await saveIntegration(user.uid, "gemini", geminiKey);
-                  setGeminiKey("");
-                  setGeminiNote(user ? "Gemini API key saved to your Firebase account." : "Gemini API key saved for this browser. Sign in to keep it on your account.");
-                  setStatus(await getStudioStatus());
-                })
-                .catch((error: unknown) => {
-                  setGeminiNote(error instanceof Error ? error.message : "The Gemini key could not be saved.");
-                })
-                .finally(() => setBusy(false));
-            }}
-          >
-            <label className="block text-sm" htmlFor="gemini-key">
-              API key
-              <input
-                id="gemini-key"
-                type="password"
-                name="gemini-api-key"
-                autoComplete="off"
-                value={geminiKey}
-                onChange={(event) => setGeminiKey(event.target.value)}
-                placeholder="AIza…"
-                className="mt-1 w-full rounded-2xl border border-line bg-paper px-3 py-3 text-ink outline-none"
-              />
-            </label>
-            <div className="flex flex-wrap gap-2">
-              <button type="submit" disabled={busy || geminiKey.trim().length < 20} className="min-h-11 rounded-full bg-navy px-4 text-sm text-on-navy disabled:opacity-60">
-                Save Gemini key
-              </button>
-              {status?.geminiConfigured && (
-                <button
-                  type="button"
-                  disabled={busy}
-                  className="min-h-11 rounded-full border border-line px-4 text-sm"
-                  onClick={() => {
-                    setBusy(true);
-                    void clearGeminiKey()
-                      .then(async () => {
-                        if (user) await clearIntegration(user.uid, "gemini");
-                        setGeminiNote("Gemini API key removed.");
-                        setStatus(await getStudioStatus());
-                      })
-                      .finally(() => setBusy(false));
-                  }}
-                >
-                  Remove key
-                </button>
-              )}
-            </div>
-          </form>
-          {geminiNote && <p className="mt-3 text-sm">{geminiNote}</p>}
-        </section>
-
         <section className="rounded-card border border-line bg-mist p-4">
           <div className="flex items-center justify-between gap-3">
             <h2 className="font-medium">Ollama Cloud · Creative strategies</h2>
