@@ -1,4 +1,5 @@
 export const CREATIVE_STRATEGY_MODEL = "deepseek-v4.1-flash";
+export const DASHSCOPE_IMAGE_MODEL = "qwen-image-2.0-pro";
 
 export const INTEGRATION_MODELS = {
   xai: ["grok-4.5", "grok-imagine-image-2.0", "grok-imagine-video-1.5", "grok-voice"],
@@ -25,6 +26,7 @@ export const INTEGRATION_MODELS = {
   ],
   wan: ["wan2.7-t2v", "wan2.7-t2v-2026-06-12"],
   dashscope: [
+    DASHSCOPE_IMAGE_MODEL,
     "wan2.6-t2v",
     "wan2.1-t2v-turbo",
     "wan2.2-t2v-plus",

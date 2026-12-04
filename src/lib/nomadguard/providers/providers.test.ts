@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { ProviderError } from "../video-provider.ts";
 import { DashScopeProvider, dashscopeParams, dashscopeQuotaError } from "./dashscope.ts";
+import { DASHSCOPE_IMAGE_MODEL } from "../models.ts";
+import { DashScopeImageProvider } from "./dashscope-image.ts";
 import { GenMagicProvider } from "./genmagic.ts";
 
 // These tests exercise the provider contract with a fake fetch: no network,
@@ -13,6 +15,51 @@ type Call = { url: string; init?: RequestInit };
 function jsonResponse(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 }
+
+test("DashScope text-to-image uses Qwen Image and returns the generated image URL", async () => {
+  let requestUrl = "";
+  let requestInit: RequestInit | undefined;
+  const provider = new DashScopeImageProvider({
+    apiKey: "test-key",
+    fetchImpl: async (input, init) => {
+      requestUrl = String(input);
+      requestInit = init;
+      return jsonResponse({
+        output: {
+          choices: [{ message: { content: [{ image: "https://images.example/generated.png" }] } }],
+        },
+      });
+    },
+  });
+
+  const result = await provider.generate("A cinematic travel advertisement still.", "16:9");
+  const request = JSON.parse(String(requestInit?.body)) as {
+    model: string;
+    input: { messages: { role: string; content: { text: string }[] }[] };
+    parameters: { size: string; n: number; prompt_extend: boolean; watermark: boolean };
+  };
+
+  assert.equal(result.model, DASHSCOPE_IMAGE_MODEL);
+  assert.equal(result.url, "https://images.example/generated.png");
+  assert.match(requestUrl, /services\/aigc\/multimodal-generation\/generation$/);
+  assert.equal(new Headers(requestInit?.headers).get("authorization"), "Bearer test-key");
+  assert.equal(request.model, DASHSCOPE_IMAGE_MODEL);
+  assert.equal(request.input.messages[0]?.content[0]?.text, "A cinematic travel advertisement still.");
+  assert.equal(request.parameters.size, "2688*1536");
+  assert.equal(request.parameters.n, 1);
+});
+
+test("DashScope image generation surfaces provider errors without switching providers", async () => {
+  const provider = new DashScopeImageProvider({
+    apiKey: "test-key",
+    fetchImpl: async () => jsonResponse({ code: "InvalidApiKey", message: "Invalid API key." }, 401),
+  });
+
+  await assert.rejects(
+    () => provider.generate("A cinematic travel advertisement still.", "9:16"),
+    (error: unknown) => error instanceof ProviderError && error.status === 401 && error.code === "InvalidApiKey",
+  );
+});
 
 test("DashScope falls through quota-exhausted models and reports the swap", async () => {
   const calls: Call[] = [];

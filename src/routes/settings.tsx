@@ -229,59 +229,11 @@ function SettingsPage() {
 
         <section className="rounded-card border border-line bg-mist p-4">
           <div className="flex items-center justify-between gap-3">
-            <h2 className="font-medium">Dashscope / QwenCloud</h2>
+            <h2 className="font-medium">DashScope / QwenCloud</h2>
             <span className="text-sm text-emerald">{status?.dashscopeConfigured ? "Configured" : "Not configured"}</span>
           </div>
           <p className="mt-2 text-sm text-muted">
-            Paste the API key copied from Dashscope (QwenCloud). Keys are stored as a browser cookie and are not sent to the server.
-          </p>
-          <ModelList models={providerModels.dashscope} />
-          <form
-            className="mt-3 space-y-3"
-            onSubmit={(event) => {
-              event.preventDefault();
-              setBusy(true);
-              void saveDashscopeKey({ data: { apiKey: dashscopeKey } })
-                .then(async () => {
-                  setDashscopeKey("");
-                  setDashscopeNote("Dashscope API key saved as browser cookie.");
-                  setStatus(await getStudioStatus());
-                })
-                .catch((error: unknown) => {
-                  setDashscopeNote(error instanceof Error ? error.message : "The Dashscope key could not be saved.");
-                })
-                .finally(() => setBusy(false));
-            }}
-          >
-            <label className="block text-sm" htmlFor="dashscope-key">
-              API key
-              <input
-                id="dashscope-key"
-                type="password"
-                name="dashscope-api-key"
-                autoComplete="off"
-                value={dashscopeKey}
-                onChange={(event) => setDashscopeKey(event.target.value)}
-                placeholder="sk-xxx..."
-                className="mt-1 w-full rounded-2xl border border-line bg-paper px-3 py-3 text-ink outline-none"
-              />
-            </label>
-            <div className="flex flex-wrap gap-2">
-              <button type="submit" disabled={busy || dashscopeKey.trim().length < 8} className="min-h-11 rounded-full bg-emerald px-4 text-sm text-on-navy disabled:opacity-60">
-                Save connection
-              </button>
-            </div>
-          </form>
-          {dashscopeNote && <p className="mt-3 text-sm">{dashscopeNote}</p>}
-        </section>
-
-        <section className="rounded-card border border-line bg-mist p-4">
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="font-medium">Dashscope / QwenCloud</h2>
-            <span className="text-sm text-emerald">{status?.dashscopeConfigured ? "Configured" : "Not configured"}</span>
-          </div>
-          <p className="mt-2 text-sm text-muted">
-            Paste the API key copied from Dashscope (QwenCloud). Keys are stored as a browser cookie and are not sent to the server.
+            This key powers DashScope video and Qwen Image 2.0 Pro text-to-image generation. It is stored in a secure browser cookie and used by server-side generation requests.
           </p>
           <ModelList models={providerModels.dashscope} />
           <form
