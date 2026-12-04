@@ -20,6 +20,8 @@ function SettingsPage() {
   const [liveModelProviders, setLiveModelProviders] = useState<ReadonlySet<LiveModelProvider>>(() => new Set());
   const [xaiKey, setXaiKey] = useState("");
   const [xaiNote, setXaiNote] = useState<string | null>(null);
+  const [geminiKey, setGeminiKey] = useState("");
+  const [geminiNote, setGeminiNote] = useState<string | null>(null);
   const [ollamaKey, setOllamaKey] = useState("");
   const [ollamaNote, setOllamaNote] = useState<string | null>(null);
   const [voices, setVoices] = useState<{ id: string; name: string }[] | null>(null);
@@ -467,6 +469,80 @@ function SettingsPage() {
           </form>
           {genmagicNote && <p className="mt-3 text-sm">{genmagicNote}</p>}
         </section>
+        <section className="rounded-card border border-line bg-mist p-4">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="font-medium">Gemini video API</h2>
+            <span className={`text-sm ${status?.geminiConfigured ? "text-emerald" : "text-warn"}`}>
+              {status?.geminiConfigured ? "Key saved" : "Not configured"}
+            </span>
+          </div>
+          <p className="mt-2 text-sm text-muted">
+            Creative text generation uses Ollama Cloud. This key is only used for Gemini video models.
+          </p>
+          <ModelList models={providerModels.gemini} />
+          <form
+            className="mt-3 space-y-3"
+            onSubmit={(event) => {
+              event.preventDefault();
+              setBusy(true);
+              setGeminiNote(null);
+              void saveGeminiKey({ data: { apiKey: geminiKey } })
+                .then(async () => {
+                  if (user) await saveIntegration(user.uid, "gemini", geminiKey);
+                  setGeminiKey("");
+                  setGeminiNote(user ? "Gemini video key saved to your Firebase account." : "Gemini video key saved for this browser.");
+                  setStatus(await getStudioStatus());
+                })
+                .catch((error: unknown) => {
+                  setGeminiNote(error instanceof Error ? error.message : "The Gemini key could not be saved.");
+                })
+                .finally(() => setBusy(false));
+            }}
+          >
+            <label className="block text-sm" htmlFor="gemini-key">
+              API key
+              <input
+                id="gemini-key"
+                type="password"
+                name="gemini-api-key"
+                autoComplete="off"
+                value={geminiKey}
+                onChange={(event) => setGeminiKey(event.target.value)}
+                placeholder="Paste your Gemini API key"
+                className="mt-1 w-full rounded-2xl border border-line bg-paper px-3 py-3 text-ink outline-none"
+              />
+            </label>
+            <div className="flex flex-wrap gap-2">
+              <button type="submit" disabled={busy || geminiKey.trim().length < 20} className="min-h-11 rounded-full bg-navy px-4 text-sm text-on-navy disabled:opacity-60">
+                Save Gemini video key
+              </button>
+              {status?.geminiConfigured && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  className="min-h-11 rounded-full border border-line px-4 text-sm disabled:opacity-60"
+                  onClick={() => {
+                    setBusy(true);
+                    void clearGeminiKey()
+                      .then(async () => {
+                        if (user) await clearIntegration(user.uid, "gemini");
+                        setGeminiNote("Saved Gemini key removed. A server environment key, if configured, will still be used.");
+                        setStatus(await getStudioStatus());
+                      })
+                      .catch((error: unknown) => {
+                        setGeminiNote(error instanceof Error ? error.message : "The Gemini key could not be removed.");
+                      })
+                      .finally(() => setBusy(false));
+                  }}
+                >
+                  Remove saved key
+                </button>
+              )}
+            </div>
+          </form>
+          {geminiNote && <p className="mt-3 text-sm">{geminiNote}</p>}
+        </section>
+
         <section className="rounded-card border border-line bg-mist p-4">
           <div className="flex items-center justify-between gap-3">
             <h2 className="font-medium">Ollama Cloud · Creative strategies</h2>
